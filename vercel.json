@@ -4,6 +4,7 @@
   "installCommand": "corepack enable && pnpm install --frozen-lockfile",
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
+  "regions": ["cdg1"],
   "crons": [{ "path": "/api/reveil", "schedule": "17 6 * * *" }],
   "headers": [
     {
