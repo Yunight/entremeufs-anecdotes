@@ -199,6 +199,29 @@ test("supprimer demande confirmation", async ({ page, context }) => {
   expect(supabase.lignes).toHaveLength(3);
 });
 
+test("supprimer toute une sélection, après confirmation", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  await carte(page, "mon chat").getByRole("checkbox").check();
+  await carte(page, "sa mère").getByRole("checkbox").check();
+  const barre = page.getByRole("region", { name: "Sélection" });
+  const fenetre = page.locator("#confirmer");
+
+  await barre.getByRole("button", { name: "Supprimer" }).click();
+  await expect(fenetre.getByRole("heading")).toHaveText("Supprimer 2 anecdotes ?");
+  await fenetre.getByRole("button", { name: "Garder" }).click();
+  await expect(page.locator(".carte")).toHaveCount(4);
+  expect(supabase.lignes).toHaveLength(4);
+
+  await barre.getByRole("button", { name: "Supprimer" }).click();
+  await fenetre.getByRole("button", { name: "Supprimer les 2" }).click();
+  await expect(page.locator(".carte")).toHaveCount(2);
+  await expect(page.locator("#compte-resultats")).toHaveText("2 anecdotes");
+  await expect(barre).toBeHidden();
+  expect(supabase.lignes.map((l) => l.texte)).not.toContain("Il est parti avec mon chat");
+  await expect(page.locator(".chiffre").first()).toContainText("2");
+});
+
 test("même envoi : les anecdotes envoyées ensemble", async ({ page, context }) => {
   const envoi = "20000000-0000-4000-8000-000000000000";
   await fauxSupabase(context, [

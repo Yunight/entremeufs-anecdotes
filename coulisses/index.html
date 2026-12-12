@@ -171,6 +171,9 @@
           <button id="selection-json" class="btn btn-sm btn-primary btn-outline" type="button">
             En JSON
           </button>
+          <button id="selection-supprimer" class="btn btn-sm btn-error" type="button">
+            Supprimer
+          </button>
           <button id="selection-vider" class="btn btn-sm btn-ghost" type="button">
             Tout désélectionner
           </button>
@@ -215,10 +218,10 @@
     <dialog id="confirmer" class="modal" aria-labelledby="confirmer-titre">
       <form class="modal-box" method="dialog">
         <h2 id="confirmer-titre">Supprimer cette anecdote ?</h2>
-        <p>Elle disparaît pour de bon, pour toute l'équipe.</p>
+        <p id="confirmer-texte">Elle disparaît pour de bon, pour toute l'équipe.</p>
         <div class="modal-action">
           <button class="btn btn-ghost" value="" autofocus>Garder</button>
-          <button class="btn btn-error" value="supprimer">Supprimer</button>
+          <button id="confirmer-ok" class="btn btn-error" value="supprimer">Supprimer</button>
         </div>
       </form>
     </dialog>

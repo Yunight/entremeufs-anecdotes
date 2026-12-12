@@ -206,6 +206,10 @@ export async function fauxSupabase(
         }
         if (methode === "DELETE") {
           etat.lignes = etat.lignes.filter((l) => !choisies.includes(l));
+          // `.delete().select("id")` : la base renvoie les lignes supprimées.
+          if (requete.headers().prefer?.includes("return=representation")) {
+            return route.fulfill({ json: choisies.map(({ id }) => ({ id })), headers: CORS });
+          }
         } else {
           for (const l of choisies) {
             Object.assign(l, requete.postDataJSON(), {

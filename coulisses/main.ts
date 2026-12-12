@@ -429,31 +429,73 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
     copier.textContent = "Copiée";
     setTimeout(() => (copier.textContent = "Copier"), 1500);
   });
-  q(".carte-supprimer").addEventListener("click", () => {
-    confirmer.returnValue = "";
-    confirmer.showModal();
-    confirmer.querySelector<HTMLElement>("[autofocus]")?.focus();
-    confirmer.addEventListener(
-      "close",
-      async () => {
-        if (confirmer.returnValue !== "supprimer") return;
-        const { error } = await supabase.from("anecdotes").delete().eq("id", anecdote.id);
-        if (error) {
-          signaler(erreur, "La suppression n'est pas passée. Réessaie.");
-          return;
-        }
-        carte.remove();
-        chargees -= 1;
-        selection.delete(anecdote.id);
-        afficherSelection();
-        void chargerStatistiques();
-      },
-      { once: true },
+  q(".carte-supprimer").addEventListener("click", async () => {
+    const oui = await demanderConfirmation(
+      "Supprimer cette anecdote ?",
+      "Elle disparaît pour de bon, pour toute l'équipe.",
+      "Supprimer",
     );
+    if (oui) await supprimer([anecdote.id]);
   });
 
   remplirCarte(carte, anecdote);
   return carte;
+}
+
+// ---------- Suppression ----------
+
+/** Ouvre la fenêtre de confirmation ; vrai si l'on confirme. */
+function demanderConfirmation(titre: string, texte: string, bouton: string): Promise<boolean> {
+  trouver("confirmer-titre").textContent = titre;
+  trouver("confirmer-texte").textContent = texte;
+  trouver("confirmer-ok").textContent = bouton;
+  confirmer.returnValue = "";
+  confirmer.showModal();
+  // « Garder » a le focus : un Entrée machinal ne supprime rien.
+  confirmer.querySelector<HTMLElement>("[autofocus]")?.focus();
+  return new Promise((repondre) => {
+    confirmer.addEventListener("close", () => repondre(confirmer.returnValue === "supprimer"), {
+      once: true,
+    });
+  });
+}
+
+/** Par paquets : une adresse trop longue (des centaines d'identifiants) serait refusée. */
+const PAR_SUPPRESSION = 100;
+
+/**
+ * Supprime pour de bon, puis recharge la liste et les chiffres. La base renvoie les lignes
+ * vraiment supprimées : si elle en a refusé (droits retirés entre-temps), on le dit.
+ */
+async function supprimer(ids: string[]): Promise<void> {
+  const supprimees = new Set<string>();
+  let panne = false;
+  for (let debut = 0; debut < ids.length; debut += PAR_SUPPRESSION) {
+    const { data, error } = await supabase
+      .from("anecdotes")
+      .delete()
+      .in("id", ids.slice(debut, debut + PAR_SUPPRESSION))
+      .select("id");
+    if (error) {
+      panne = true;
+      break;
+    }
+    for (const { id } of (data ?? []) as { id: string }[]) supprimees.add(id);
+  }
+  for (const id of supprimees) {
+    selection.delete(id);
+    liste.querySelector(`.carte[data-id="${CSS.escape(id)}"]`)?.remove();
+  }
+  afficherSelection();
+  if (supprimees.size) await Promise.all([chargerStatistiques(), charger()]);
+  signaler(
+    erreur,
+    panne || supprimees.size < ids.length
+      ? `La suppression n'est pas passée pour ${ids.length - supprimees.size} anecdote${
+          ids.length - supprimees.size > 1 ? "s" : ""
+        }. Réessaie.`
+      : "",
+  );
 }
 
 /** Montre « Lire la suite » seulement sous les textes vraiment coupés. */
@@ -504,6 +546,18 @@ toutChoisir.addEventListener("click", () => {
     choix.checked = true;
     choix.dispatchEvent(new Event("change"));
   }
+});
+
+trouver("selection-supprimer").addEventListener("click", async () => {
+  const nombre = selection.size;
+  const pluriel = nombre > 1 ? "s" : "";
+  const oui = await demanderConfirmation(
+    `Supprimer ${nombre} anecdote${pluriel} ?`,
+    `${nombre > 1 ? "Elles disparaissent" : "Elle disparaît"} pour de bon, pour toute l'équipe. ` +
+      "Pour en garder une trace, exporte la sélection avant.",
+    nombre > 1 ? `Supprimer les ${nombre}` : "Supprimer",
+  );
+  if (oui) await supprimer([...selection.keys()]);
 });
 
 trouver("selection-vider").addEventListener("click", () => {
