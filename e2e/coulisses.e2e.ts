@@ -143,8 +143,10 @@ test("trier, changer de statut, favori, note : tout est gardé", async ({ page, 
   await chat.getByLabel("Note de l'équipe").blur();
   await expect(chat.locator(".carte-modif")).toHaveText("Modifiée par animatrice");
 
-  const ligneChat = supabase.lignes.find((l) => l.texte.includes("mon chat"));
-  expect(ligneChat).toMatchObject({ statut: "retenue", favori: true, note: "Pour l'épisode 42" });
+  // La note part à la sortie du champ : on attend qu'elle soit arrivée en base.
+  await expect
+    .poll(() => supabase.lignes.find((l) => l.texte.includes("mon chat")))
+    .toMatchObject({ statut: "retenue", favori: true, note: "Pour l'épisode 42" });
   await expect(page.locator(".chiffre", { hasText: "retenues" })).toContainText("2");
 });
 
