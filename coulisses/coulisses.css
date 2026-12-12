@@ -1,0 +1,289 @@
+@import "../src/theme.css";
+
+@source "./";
+
+/* Les coulisses : même affiche que la page publique, en version bureau de rédaction. */
+body {
+  @apply min-h-dvh bg-base-100 text-base-content;
+}
+
+h1,
+h2 {
+  @apply font-titre uppercase;
+}
+
+.bandeau {
+  @apply sticky top-0 z-10 flex items-center justify-between gap-4 border-b-4 border-neutral bg-primary px-4 py-2 sm:px-8;
+}
+
+.bandeau-titre {
+  @apply flex items-center gap-3;
+
+  img {
+    @apply h-10 w-auto sm:h-12;
+  }
+
+  span {
+    @apply font-voix text-xl italic sm:text-2xl;
+  }
+}
+
+.bandeau-compte {
+  @apply flex min-w-0 items-center gap-3 text-sm;
+
+  > span {
+    @apply hidden truncate sm:inline;
+  }
+}
+
+main {
+  @apply mx-auto w-full max-w-6xl px-4 py-6 sm:px-8;
+}
+
+.chargement {
+  @apply grid place-items-center py-24;
+}
+
+/* Porte d'entrée : la même boîte collée que l'annonce de la BD. */
+.porte {
+  @apply mx-auto mt-16 flex max-w-md flex-col gap-4 border-4 border-neutral bg-primary p-6 pt-0 text-center shadow-[0.5rem_0.5rem_0_#141114] sm:p-10 sm:pt-0;
+
+  > img {
+    @apply mx-auto -mt-14 h-28 w-auto -rotate-6;
+  }
+
+  h1 {
+    @apply text-4xl leading-none;
+  }
+
+  form {
+    @apply flex flex-col gap-3;
+  }
+
+  .input {
+    @apply border-neutral bg-base-100;
+  }
+}
+
+.porte-champ {
+  @apply flex flex-col gap-1 text-left;
+
+  > span {
+    @apply font-semibold;
+  }
+}
+
+.chiffres {
+  @apply grid grid-cols-2 gap-3 sm:grid-cols-4;
+}
+
+.chiffre {
+  @apply flex cursor-pointer flex-col items-start rounded-box border-2 border-neutral bg-secondary px-4 py-3 text-left shadow-[0.25rem_0.25rem_0_#141114] transition-transform hover:-translate-y-0.5;
+
+  strong {
+    @apply font-titre text-4xl leading-none tabular-nums;
+  }
+
+  &[aria-pressed="true"] {
+    @apply bg-neutral text-neutral-content;
+  }
+}
+
+.filtres {
+  @apply mt-6 flex flex-col gap-3;
+}
+
+/* Au téléphone, les thèmes défilent sur une ligne au lieu de prendre tout l'écran. */
+.filtres-themes {
+  @apply -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0;
+}
+
+/* `relative` : sans lui, les cases cachées (`sr-only`, en position absolue) sortent de la ligne qui
+   défile et élargissent toute la page au téléphone. */
+.puce {
+  @apply relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 border-neutral bg-secondary py-0.5 pr-3 pl-1 text-sm select-none;
+
+  input {
+    @apply sr-only;
+  }
+
+  img {
+    @apply size-7 object-contain;
+  }
+
+  &:has(:checked) {
+    @apply bg-neutral text-neutral-content;
+  }
+
+  &:has(:focus-visible) {
+    @apply outline-2 outline-offset-2 outline-neutral;
+  }
+}
+
+.puce-nombre {
+  @apply text-xs opacity-70 tabular-nums;
+}
+
+.filtres-ligne {
+  @apply flex flex-wrap items-center gap-2;
+
+  .input,
+  .select {
+    @apply border-neutral;
+  }
+}
+
+.filtres-recherche {
+  @apply min-w-[min(100%,18rem)] grow;
+}
+
+.filtres-favori {
+  @apply cursor-pointer gap-2 text-base-content;
+}
+
+.filtres-periode {
+  @apply flex flex-wrap items-center gap-2;
+
+  label {
+    @apply flex items-center gap-2;
+  }
+
+  .input {
+    @apply w-auto;
+  }
+}
+
+.resultats-entete {
+  @apply mt-6 flex flex-wrap items-center gap-2;
+
+  #compte-resultats {
+    @apply font-titre text-2xl uppercase;
+  }
+}
+
+.resultats-export {
+  @apply ml-auto flex gap-1;
+}
+
+.liste {
+  @apply mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2;
+
+  &[aria-busy="true"] {
+    @apply opacity-50;
+  }
+}
+
+.carte {
+  @apply flex min-w-0 flex-col gap-3 rounded-box border-2 border-neutral bg-secondary p-4 shadow-[0.25rem_0.25rem_0_#141114];
+
+  &[data-statut="retenue"] {
+    @apply bg-base-200;
+  }
+
+  &[data-statut="lue"] {
+    @apply bg-primary;
+  }
+
+  /* Écartée : en pointillés, pour qu'elle se voie moins sans devenir illisible. */
+  &[data-statut="ecartee"] {
+    @apply border-dashed bg-base-100 shadow-none;
+  }
+}
+
+.carte-entete {
+  @apply flex items-start gap-3;
+
+  > div {
+    @apply min-w-0 grow;
+  }
+}
+
+.carte-dessin {
+  @apply size-12 shrink-0 object-contain;
+}
+
+.carte-theme {
+  @apply text-lg leading-tight;
+}
+
+.carte-date {
+  @apply text-sm italic;
+}
+
+.carte-favori {
+  @apply text-2xl text-base-content/30;
+
+  &[aria-pressed="true"] {
+    @apply text-base-content;
+  }
+}
+
+.carte-texte {
+  @apply line-clamp-6 font-voix text-lg leading-snug whitespace-pre-line wrap-anywhere;
+
+  .carte[data-deplie] & {
+    @apply line-clamp-none;
+  }
+}
+
+.carte-suite {
+  @apply -mt-2 self-start;
+}
+
+.carte-statuts {
+  @apply flex-wrap;
+
+  .btn {
+    @apply border-neutral;
+  }
+
+  [aria-pressed="true"] {
+    @apply bg-neutral text-neutral-content;
+  }
+}
+
+.carte-note {
+  @apply flex flex-col gap-1 text-sm;
+
+  textarea {
+    field-sizing: content;
+    @apply min-h-0 border-neutral/40 bg-base-100;
+  }
+}
+
+.carte-pied {
+  @apply flex flex-wrap items-center gap-1 text-xs;
+
+  .carte-modif {
+    @apply mr-auto italic;
+  }
+}
+
+.vide {
+  @apply flex flex-col items-center gap-2 py-16 text-center font-voix text-xl italic;
+
+  img {
+    @apply h-32 w-auto;
+  }
+}
+
+.plus {
+  @apply mx-auto mt-6 flex;
+}
+
+.modal-box {
+  @apply border-4 border-neutral shadow-[0.5rem_0.5rem_0_#141114];
+
+  h2 {
+    @apply text-3xl;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

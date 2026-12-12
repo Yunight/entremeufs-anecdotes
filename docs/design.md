@@ -1,0 +1,156 @@
+# Page « Raconte ton anecdote », Entre Meufs Podcast
+
+10 décembre 2026. Validé sur maquette, puis complété avec le logo et les dessins de l'Instagram.
+12 décembre 2026 : les anecdotes arrivent dans notre propre base (Supabase), lues dans les
+coulisses. Mise en route : `README.md`.
+
+## But
+
+Remplacer le Google Form comme porte d'entrée des anecdotes. Les auditrices arrivent surtout au
+téléphone, depuis le lien de la bio Instagram.
+
+## Approches envisagées
+
+1. **Le Google Form existant** (première version, dépôt `entremeufs`). Simple, sans serveur, mais
+   pas d'accusé de réception, et trier les réponses se fait dans un tableur.
+2. **Base de données à nous (retenu ici).** Supabase garde les anecdotes, une petite fonction Vercel
+   les reçoit, et l'équipe les trie dans les coulisses (`/coulisses/`). La page sait si l'envoi est
+   vraiment arrivé.
+3. **Google Form intégré en iframe.** Rapide, mais impossible à mettre aux couleurs du podcast.
+
+## Architecture
+
+```
+téléphone ──POST /api/anecdotes──▶ fonction Vercel ──clé secrète──▶ Supabase (deposer_anecdotes)
+coulisses ──connexion par code──▶ Supabase Auth ──règles RLS──▶ lecture, tri, notes, export
+Vercel Cron (chaque jour) ──▶ /api/reveil ──▶ une requête à la base : le projet ne se met pas en pause
+```
+
+- Le public ne parle jamais à la base : seule la fonction Vercel (`serveur/depot.ts`) connaît la clé
+  secrète. Elle vérifie l'envoi (thèmes connus, 1 à 10 000 signes), refuse les autres sites, et
+  limite à 5 envois par adresse en 10 minutes.
+- Cette limite garde une empreinte de l'adresse IP (HMAC avec un sel, changée chaque jour), jamais
+  l'adresse, dans une table sans lien avec les anecdotes, effacée au bout d'un jour.
+- La base elle-même refuse tout le reste (`supabase/migrations`) : seule l'équipe lit, personne ne
+  peut réécrire le texte ou la date d'une anecdote, ni ajouter quelqu'un à l'équipe depuis le site.
+
+## Ce que fait la page
+
+- Panneau rose avec le logo, puis les 10 thèmes en gros titres dépliables, un dessin par thème.
+- On peut répondre à plusieurs thèmes, tout part en un seul envoi.
+- Rien n'est obligatoire, mais il faut au moins une anecdote pour envoyer.
+- États prévus : champ vide (l'erreur s'affiche sous le champ), envoi en cours, panne réseau ou
+  refus du serveur, avec son message (le texte est conservé), merci.
+- 10 000 signes au plus par anecdote : le champ s'arrête là.
+- Le texte en cours est gardé sur l'appareil (`localStorage`), car l'alerte « tu quittes la page » ne
+  marche pas sur iPhone. Pour rester discret sur un téléphone partagé, il est effacé à l'envoi ou
+  avec « Tout effacer », et n'est jamais réaffiché après 24 h.
+- Au doigt, ouvrir un thème (ou toucher son sticker) le fait monter en haut de l'écran et ouvre
+  le clavier dans son champ : titre, dessin et champ restent visibles au-dessus du clavier (le
+  dessin rapetisse sur les écrans peu hauts). À la souris, le titre touché reste en place, même si
+  un autre thème se referme au-dessus.
+- Pendant qu'on écrit : le champ grandit avec le texte, les dessins s'arrêtent de bouger et, au
+  doigt, le bouton d'envoi ne suit plus l'écran (avec le clavier ouvert, il cachait le texte).
+- Un piège à robots (champ invisible `website`) bloque l'envoi s'il est rempli. Il est vidé aussitôt,
+  pour qu'une vraie personne piégée par une extension puisse réessayer. Un robot qui posterait
+  directement à l'API tombe sur ses vérifications et sa limite d'envois.
+- Les stickers du haut ouvrent leur thème, à la souris ou au doigt. Au clavier, on passe par la liste.
+
+## Annonce de la BD
+
+- Pour l'instant, elle ne s'ouvre qu'avec `?bd` dans l'adresse
+  (`/?bd`), pour la montrer sans l'imposer. Pour l'ouvrir à toutes
+  les visiteuses : `POUR_TOUS = true` dans `src/bd.ts`. Elle s'arrête alors après le jour de sortie
+  (4 février 2027) ; avec `?bd`, elle continue.
+- Une fois par jour au plus sur un même appareil (jour du calendrier) : le jour où elle s'est
+  affichée est gardé dans le navigateur (`localStorage`, clé `entremeufs-bd`), quelle que soit la
+  façon de la fermer. Pour la revoir le jour même : une fenêtre de navigation privée.
+- « Je réserve » ouvre le lien dans un nouvel onglet, et la modale ne revient plus sur cet appareil.
+- Elle s'ouvre 1,5 s après l'arrivée (le temps que le logo se pose), jamais par-dessus quelqu'un
+  qui a déjà commencé à écrire.
+- Style « case de BD » : rose bordé de noir avec une ombre pleine, trois dessins qui dépassent, la
+  date en tampon noir.
+
+## Les coulisses
+
+Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de recherche.
+
+- Connexion par un code reçu par e-mail : pas de mot de passe. Seules les adresses inscrites par
+  l'équipe reçoivent un code, et la page répond pareil pour une adresse inconnue.
+- En haut, les chiffres (toutes, nouvelles, retenues, lues à l'antenne) : un clic filtre.
+- Filtres : thèmes (plusieurs à la fois, avec leur nombre), recherche en français sans tenir compte
+  des accents ni du pluriel (« ete » trouve « été »), statut, favorites, période, ordre. Ils sont
+  gardés dans l'adresse : un lien partagé ou une page rechargée montre la même sélection.
+- Chaque anecdote : son thème et son dessin, sa date, son statut (nouvelle, retenue, lue à
+  l'antenne, écartée), une étoile, une note pour l'équipe, qui l'a modifiée en dernier, « Même
+  envoi » (les autres anecdotes envoyées avec), copier, supprimer (après confirmation).
+- Export de la sélection en CSV (s'ouvre tel quel dans Excel ou Numbers : point-virgule, accents)
+  ou en JSON. Une cellule qui commence par `=`, `+`, `-` ou `@` est désamorcée, pour qu'une
+  anecdote piégée ne devienne pas une formule Excel.
+- 50 anecdotes à la fois, « Voir plus » pour la suite.
+
+## Identité
+
+- Rose du logo `#FF66C4`, rose pâle `#FFE5F5`, noir `#141114`, blanc. Le rose du Google Form
+  (`#FF61F7`) jurait à côté du logo, celui du logo l'emporte.
+- Titres en Anton (proche d'Impact, absent des téléphones), sous-titres en Playfair Display italique.
+  Polices embarquées, aucun appel à Google Fonts.
+- Logo : fichier original du podcast, seul le fond rose est rendu transparent.
+- Dessins : détourés en stickers à partir des vidéos Instagram, un par thème.
+- Animations avec Motion : le logo se pose comme un baiser, les stickers se collent, chaque dessin a
+  son mouvement quand son thème est ouvert, et tous s'envolent après l'envoi. Tout est coupé si le
+  téléphone demande de réduire les animations.
+- Un seul thème clair.
+
+## Modifier la page
+
+- Thèmes, sous-titres, dessins : `src/themes.ts`. Ils sont écrits dans la page à la construction
+  (`src/rendu.ts`), pour que rien ne bouge au chargement. Chaque thème porte un identifiant (`slug`,
+  le nom de son dessin) qui doit exister dans la table `themes` : ajouter un thème, c'est l'ajouter
+  aux deux (une nouvelle migration pour la base). Un test vérifie qu'ils correspondent.
+- Arrêter un thème sans perdre ses anecdotes : le retirer de `src/themes.ts` et passer `actif` à
+  `false` dans la table `themes`.
+- Ouverture à toutes (`POUR_TOUS`), lien « Je réserve », date de fin et règle « une fois par jour » de l'annonce de la BD : `src/bd.ts`.
+  Textes et dessins de la modale : `index.html` (`#bd`).
+- Mouvements des dessins : `src/animations.ts`.
+
+## Sécurité et confidentialité
+
+- Aucun service tiers sur la page publique : polices et images sont servies par le site, sans
+  traceur ni statistiques. Elle ne parle qu'à notre API (testé), les coulisses qu'à Supabase.
+- Politique de sécurité (CSP) écrite dans chaque page à la construction (`vite.config.ts`), plus des
+  en-têtes posés par Vercel (`vercel.json`) : pas d'affichage dans un cadre, pas de devinette de type
+  de fichier, aucune page d'origine transmise.
+- Rien de ce qu'écrit une personne n'est réinjecté comme du HTML, ni dans la page ni dans les
+  coulisses (testé avec une anecdote piégée).
+- L'envoi part sans cookie ni page d'origine. Les journaux de Vercel ne contiennent jamais le texte
+  des anecdotes. Vercel voit l'adresse IP, comme tout hébergeur : « anonyme » veut dire que le
+  podcast ne sait pas qui écrit.
+- Droits de la base testés à chaque changement (`pnpm test:db`) : public, compte hors équipe,
+  équipe, clé secrète.
+- Sur GitHub, les tests n'ont que le droit de lire le dépôt.
+
+## Tests
+
+- `pnpm test` : la logique (envoi, API, réveil, filtres, export, brouillon, modale), en quelques
+  millisecondes.
+- `pnpm test:db` : la migration et les droits de la base, sur un Postgres (local, ou celui de
+  GitHub) qui imite Supabase.
+- `pnpm test:e2e` : la page et les coulisses construites, dans de vrais navigateurs, sur 4 tailles
+  d'écran, plus Safari sur iPhone sur GitHub. L'API et Supabase y sont imités
+  (`e2e/faux-supabase.ts`), rien ne part en vrai. Les tests vérifient :
+  - que rien ne dépasse de l'écran sur les côtés, avec des textes pièges, chaque thème ouvert, la
+    modale ouverte et pendant les animations, et dans les coulisses ;
+  - que le champ reste dans sa colonne et grandit au lieu de défiler ;
+  - les parcours : envoi, envoi vide, panne réseau, refus du serveur, piège à robots, brouillon,
+    « Tout effacer », clavier, stickers, modale de la BD ;
+  - les coulisses : connexion, refus hors équipe, filtres et adresse, tri, statut, favori, note,
+    échec d'une modification, suppression, même envoi, « Voir plus », export de plus de 1 000 ;
+  - les zones à toucher (44 px minimum), le focus dans les fenêtres, l'accessibilité (axe) ;
+  - qu'aucune erreur JavaScript ni fichier introuvable n'apparaît.
+- Sur GitHub, tout tourne sur chaque envoi et chaque demande de fusion.
+
+## Mise en ligne
+
+Vercel, à chaque envoi sur `main` (voir `README.md`). Les balises `og:` d'`index.html` (aperçu du
+lien sur Instagram, WhatsApp…) doivent porter l'adresse définitive du site.

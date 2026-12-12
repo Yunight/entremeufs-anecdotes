@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr" data-theme="entremeufs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Les coulisses | Entre Meufs Podcast</title>
+    <meta name="theme-color" content="#ff66c4" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+  </head>
+  <body>
+    <header class="bandeau">
+      <a href="./" class="bandeau-titre">
+        <img src="/src/logo.webp" width="1078" height="665" alt="Entre Meufs" />
+        <span>Les coulisses</span>
+      </a>
+      <div id="compte" class="bandeau-compte" hidden>
+        <span id="compte-email"></span>
+        <button id="deconnexion" class="btn btn-sm btn-neutral" type="button">Sortir</button>
+      </div>
+    </header>
+
+    <main id="principal">
+      <p id="chargement" class="chargement">
+        <span class="loading loading-dots loading-lg" aria-label="Chargement"></span>
+      </p>
+
+      <!-- Connexion par code reçu par e-mail : pas de mot de passe à retenir ni à se faire voler. -->
+      <section id="connexion" class="porte" aria-labelledby="connexion-titre" hidden>
+        <img src="/src/dessins/trompe.webp" alt="" width="160" />
+        <h1 id="connexion-titre">Réservé à l'équipe</h1>
+        <form id="form-email" novalidate>
+          <label class="porte-champ">
+            <span>Ton adresse e-mail</span>
+            <input
+              id="email"
+              class="input input-lg w-full"
+              type="email"
+              autocomplete="email"
+              required
+            />
+          </label>
+          <button class="btn btn-neutral btn-lg w-full">Recevoir mon code</button>
+        </form>
+        <form id="form-code" novalidate hidden>
+          <p id="code-envoye"></p>
+          <label class="porte-champ">
+            <span>Code reçu par e-mail</span>
+            <input
+              id="code"
+              class="input input-lg w-full text-center tracking-[0.4em]"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]{6,10}"
+              maxlength="10"
+              required
+            />
+          </label>
+          <button class="btn btn-neutral btn-lg w-full">Entrer</button>
+          <button id="autre-email" class="btn btn-ghost w-full" type="button">
+            Changer d'adresse
+          </button>
+        </form>
+        <p id="erreur-connexion" class="alert alert-error" role="alert" hidden></p>
+      </section>
+
+      <section id="refus" class="porte" aria-labelledby="refus-titre" hidden>
+        <img src="/src/dessins/voisins.webp" alt="" width="160" />
+        <h1 id="refus-titre">Pas dans l'équipe</h1>
+        <p>Cette adresse n'a pas accès aux coulisses. Demande à l'équipe de t'ajouter.</p>
+      </section>
+
+      <div id="tableau" hidden>
+        <h1 class="sr-only">Les anecdotes</h1>
+        <section class="chiffres" aria-label="En chiffres">
+          <button class="chiffre" type="button" data-statut="">
+            <strong id="total">0</strong><span>anecdotes</span>
+          </button>
+          <button class="chiffre" type="button" data-statut="nouvelle">
+            <strong>0</strong><span>nouvelles</span>
+          </button>
+          <button class="chiffre" type="button" data-statut="retenue">
+            <strong>0</strong><span>retenues</span>
+          </button>
+          <button class="chiffre" type="button" data-statut="lue">
+            <strong>0</strong><span>lues à l'antenne</span>
+          </button>
+        </section>
+
+        <form id="filtres" class="filtres" role="search" aria-label="Filtrer les anecdotes">
+          <div id="themes" class="filtres-themes" role="group" aria-label="Thèmes"></div>
+          <div class="filtres-ligne">
+            <label class="input filtres-recherche">
+              <svg aria-hidden="true" viewBox="0 0 256 256" class="size-5" fill="currentColor">
+                <path
+                  d="M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z"
+                />
+              </svg>
+              <input
+                type="search"
+                name="texte"
+                placeholder="Chercher : chat, mariage, « pire date »…"
+                aria-label="Chercher dans les anecdotes"
+              />
+            </label>
+            <select name="statut" class="select" aria-label="Filtrer par statut">
+              <option value="">Tous les statuts</option>
+              <option value="nouvelle">Nouvelles</option>
+              <option value="retenue">Retenues</option>
+              <option value="lue">Lues à l'antenne</option>
+              <option value="ecartee">Écartées</option>
+            </select>
+            <label class="label filtres-favori">
+              <input type="checkbox" name="favori" class="toggle" /> Favorites
+            </label>
+            <div class="filtres-periode" role="group" aria-label="Période">
+              <label>Du <input type="date" name="du" class="input" aria-label="Du" /></label>
+              <label>au <input type="date" name="au" class="input" aria-label="Au" /></label>
+            </div>
+            <select name="tri" class="select" aria-label="Ordre">
+              <option value="recent">Plus récentes d'abord</option>
+              <option value="ancien">Plus anciennes d'abord</option>
+            </select>
+          </div>
+        </form>
+
+        <div class="resultats-entete">
+          <p id="compte-resultats" aria-live="polite"></p>
+          <button id="envoi-actif" class="btn btn-sm btn-primary" type="button" hidden>
+            Un seul envoi ✕
+          </button>
+          <button id="reinitialiser" class="btn btn-sm btn-ghost" type="button" hidden>
+            Tout réafficher
+          </button>
+          <div class="resultats-export">
+            <button id="export-csv" class="btn btn-sm btn-neutral" type="button">
+              Exporter en CSV
+            </button>
+            <button id="export-json" class="btn btn-sm btn-ghost" type="button">JSON</button>
+          </div>
+        </div>
+        <p id="erreur" class="alert alert-error" role="alert" hidden></p>
+
+        <ol id="liste" class="liste"></ol>
+        <div id="vide" class="vide" hidden>
+          <img src="/src/dessins/droles.webp" alt="" width="140" />
+          <p>Rien ici pour l'instant.</p>
+        </div>
+        <button id="plus" class="btn btn-primary btn-lg plus" type="button" hidden>
+          Voir plus
+        </button>
+      </div>
+    </main>
+
+    <template id="modele-carte">
+      <li class="carte">
+        <header class="carte-entete">
+          <img class="carte-dessin" alt="" width="48" height="48" loading="lazy" />
+          <div>
+            <h2 class="carte-theme"></h2>
+            <time class="carte-date"></time>
+          </div>
+          <button class="carte-favori btn btn-ghost btn-square" type="button">★</button>
+        </header>
+        <p class="carte-texte"></p>
+        <button class="carte-suite btn btn-xs btn-ghost" type="button" hidden>Lire la suite</button>
+        <div class="carte-statuts join" role="group"></div>
+        <label class="carte-note">
+          <span>Note de l'équipe</span>
+          <textarea class="textarea w-full" rows="1" maxlength="2000"></textarea>
+        </label>
+        <footer class="carte-pied">
+          <span class="carte-modif"></span>
+          <button class="carte-envoi btn btn-xs btn-ghost" type="button">Même envoi</button>
+          <button class="carte-copier btn btn-xs btn-ghost" type="button">Copier</button>
+          <button class="carte-supprimer btn btn-xs btn-ghost" type="button">Supprimer</button>
+        </footer>
+      </li>
+    </template>
+
+    <dialog id="confirmer" class="modal" aria-labelledby="confirmer-titre">
+      <form class="modal-box" method="dialog">
+        <h2 id="confirmer-titre">Supprimer cette anecdote ?</h2>
+        <p>Elle disparaît pour de bon, pour toute l'équipe.</p>
+        <div class="modal-action">
+          <button class="btn btn-ghost" value="" autofocus>Garder</button>
+          <button class="btn btn-error" value="supprimer">Supprimer</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

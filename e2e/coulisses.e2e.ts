@@ -1,0 +1,242 @@
+import { readFile } from "node:fs/promises";
+import type { Page } from "@playwright/test";
+import { attendreRienQuiDeborde, expect, test } from "./outils.ts";
+import { CODE, EQUIPE, fauxSupabase, type Ligne, ligne } from "./faux-supabase.ts";
+
+async function entrer(page: Page, email = EQUIPE) {
+  await page.goto("/coulisses/");
+  await page.getByLabel("Ton adresse e-mail").fill(email);
+  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  await page.getByLabel("Code reçu par e-mail").fill(CODE);
+  await page.getByRole("button", { name: "Entrer" }).click();
+}
+
+const carte = (page: Page, texte: string) => page.locator(".carte", { hasText: texte });
+
+const QUELQUES: Ligne[] = [
+  ligne(1, { theme: "ex", texte: "Il est parti avec mon chat" }),
+  ligne(2, { theme: "dates", texte: "Il est venu avec sa mère", statut: "retenue", favori: true }),
+  ligne(3, { theme: "voisins", texte: "Batterie à 3h du matin, un été entier", statut: "lue" }),
+  ligne(4, { theme: "ex", texte: '=HYPERLINK("http://piege")' }),
+];
+
+test("connexion par code : la porte, puis le tableau", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await page.goto("/coulisses/");
+  await expect(page.getByRole("heading", { name: "Réservé à l'équipe" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Écris une adresse e-mail valide.");
+
+  await page.getByLabel("Ton adresse e-mail").fill(" Animatrice@Exemple.fr ");
+  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  await expect(page.getByLabel("Code reçu par e-mail")).toBeFocused();
+  expect(supabase.codesDemandes).toEqual([EQUIPE]);
+
+  await page.getByLabel("Code reçu par e-mail").fill("000000");
+  await page.getByRole("button", { name: "Entrer" }).click();
+  await expect(page.getByRole("alert")).toContainText("Code incorrect");
+
+  await page.getByLabel("Code reçu par e-mail").fill(CODE);
+  await page.getByRole("button", { name: "Entrer" }).click();
+  await expect(page.locator("#compte-resultats")).toHaveText("4 anecdotes");
+  await expect(page.locator("#compte-email")).toHaveText(EQUIPE);
+  await expect(page.locator(".chiffre").first()).toContainText("4");
+
+  // La session tient au rechargement, la sortie ramène à la porte.
+  await page.reload();
+  await expect(page.locator("#compte-resultats")).toHaveText("4 anecdotes");
+  await page.getByRole("button", { name: "Sortir" }).click();
+  await expect(page.getByRole("heading", { name: "Réservé à l'équipe" })).toBeVisible();
+});
+
+test("hors de l'équipe : le refus, aucune anecdote", async ({ page, context }) => {
+  await fauxSupabase(context, QUELQUES);
+  await entrer(page, "curieuse@exemple.fr");
+  await expect(page.getByRole("heading", { name: "Pas dans l'équipe" })).toBeVisible();
+  await expect(page.locator(".carte")).toHaveCount(0);
+});
+
+test("filtrer par thème, statut, favorites, recherche : l'adresse suit", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  await expect(page.locator(".carte")).toHaveCount(4);
+
+  await page.locator(".puce", { hasText: "Les exs de la muerte" }).click();
+  await expect(page.locator("#compte-resultats")).toHaveText("2 anecdotes");
+  expect(new URL(page.url()).searchParams.get("themes")).toBe("ex");
+
+  await page.locator(".puce", { hasText: "Les pires dates" }).click();
+  await expect(page.locator("#compte-resultats")).toHaveText("3 anecdotes");
+
+  await page.getByRole("checkbox", { name: "Favorites" }).check();
+  await expect(page.locator(".carte")).toHaveCount(1);
+  await expect(page.locator(".carte")).toContainText("sa mère");
+
+  await page.getByRole("button", { name: "Tout réafficher" }).click();
+  await expect(page.locator(".carte")).toHaveCount(4);
+  await expect(page.getByRole("checkbox", { name: "Favorites" })).not.toBeChecked();
+
+  // Recherche sans accents.
+  await page.getByLabel("Chercher dans les anecdotes").fill("ete");
+  await expect(page.locator(".carte")).toHaveCount(1);
+  await expect(page.locator(".carte")).toContainText("Batterie");
+
+  // Un lien partagé rouvre la même sélection.
+  await page.goto("/coulisses/?statut=retenue");
+  await expect(page.locator(".carte")).toHaveCount(1);
+  await expect(page.getByLabel("Filtrer par statut")).toHaveValue("retenue");
+  await expect(page.locator(".chiffre[aria-pressed=true]")).toContainText("retenues");
+
+  // Un clic sur un chiffre filtre par statut.
+  await page.locator(".chiffre", { hasText: "lues à l'antenne" }).click();
+  await expect(page.locator(".carte")).toHaveCount(1);
+  await expect(page.locator(".carte")).toContainText("Batterie");
+});
+
+test("trier, changer de statut, favori, note : tout est gardé", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  await expect(page.locator(".carte").first()).toContainText("mon chat");
+  await page.getByLabel("Ordre").selectOption("ancien");
+  await expect(page.locator(".carte").first()).toContainText("HYPERLINK");
+
+  const chat = carte(page, "mon chat");
+  await chat.getByRole("button", { name: "Retenue" }).click();
+  await expect(chat.getByRole("button", { name: "Retenue" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await chat.getByRole("button", { name: "Mettre en favorite" }).click();
+  await expect(chat.getByRole("button", { name: "Retirer des favorites" })).toBeVisible();
+  await chat.getByLabel("Note de l'équipe").fill("Pour l'épisode 42");
+  await chat.getByLabel("Note de l'équipe").blur();
+  await expect(chat.locator(".carte-modif")).toHaveText("Modifiée par animatrice");
+
+  const ligneChat = supabase.lignes.find((l) => l.texte.includes("mon chat"));
+  expect(ligneChat).toMatchObject({ statut: "retenue", favori: true, note: "Pour l'épisode 42" });
+  await expect(page.locator(".chiffre", { hasText: "retenues" })).toContainText("2");
+});
+
+test("une modification qui échoue est annulée à l'écran et signalée", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  supabase.panneAuProchainChangement = true;
+  const chat = carte(page, "mon chat");
+  await chat.getByRole("button", { name: "Écartée" }).click();
+  await expect(page.locator("#erreur")).toContainText("n'est pas passée");
+  await expect(chat.getByRole("button", { name: "Nouvelle" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("supprimer demande confirmation", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  const chat = carte(page, "mon chat");
+  await chat.getByRole("button", { name: "Supprimer" }).click();
+  await page.getByRole("button", { name: "Garder" }).click();
+  await expect(chat).toBeVisible();
+
+  await chat.getByRole("button", { name: "Supprimer" }).click();
+  await page.locator("#confirmer").getByRole("button", { name: "Supprimer" }).click();
+  await expect(chat).toHaveCount(0);
+  expect(supabase.lignes).toHaveLength(3);
+});
+
+test("même envoi : les anecdotes envoyées ensemble", async ({ page, context }) => {
+  const envoi = "20000000-0000-4000-8000-000000000000";
+  await fauxSupabase(context, [
+    ...QUELQUES,
+    ligne(5, { envoi, texte: "Première du lot" }),
+    ligne(6, { envoi, theme: "dates", texte: "Deuxième du lot" }),
+  ]);
+  await entrer(page);
+  await carte(page, "Première du lot").getByRole("button", { name: "Même envoi" }).click();
+  await expect(page.locator(".carte")).toHaveCount(2);
+  await page.getByRole("button", { name: "Un seul envoi" }).click();
+  await expect(page.locator(".carte")).toHaveCount(6);
+});
+
+test("« Voir plus » charge la suite, 50 par 50", async ({ page, context }) => {
+  await fauxSupabase(
+    context,
+    Array.from({ length: 120 }, (_, i) => ligne(i + 1)),
+  );
+  await entrer(page);
+  await expect(page.locator("#compte-resultats")).toHaveText("120 anecdotes");
+  await expect(page.locator(".carte")).toHaveCount(50);
+  await page.getByRole("button", { name: "Voir plus" }).click();
+  await expect(page.locator(".carte")).toHaveCount(100);
+  await page.getByRole("button", { name: "Voir plus" }).click();
+  await expect(page.locator(".carte")).toHaveCount(120);
+  await expect(page.getByRole("button", { name: "Voir plus" })).toBeHidden();
+});
+
+test("export CSV : toutes les anecdotes filtrées, formules neutralisées", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, [
+    ...QUELQUES,
+    ...Array.from({ length: 1100 }, (_, i) => ligne(100 + i, { theme: "voyage" })),
+  ]);
+  await entrer(page);
+  await page.locator(".puce", { hasText: "Les exs de la muerte" }).click();
+  await expect(page.locator("#compte-resultats")).toHaveText("2 anecdotes");
+
+  const telechargement = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exporter en CSV" }).click();
+  const fichier = await telechargement;
+  expect(fichier.suggestedFilename()).toMatch(/^anecdotes-entre-meufs-\d{4}-\d{2}-\d{2}\.csv$/);
+  const csv = await readFile(await fichier.path(), "utf8");
+  const lignes = csv.trim().split("\r\n");
+  expect(lignes).toHaveLength(3);
+  expect(csv).toContain("Il est parti avec mon chat");
+  expect(csv).toContain(`"'=HYPERLINK(""http://piege"")"`);
+
+  // Sans filtre, plus de 1 000 : l'export va chercher toutes les pages.
+  await page.getByRole("button", { name: "Tout réafficher" }).click();
+  await expect(page.locator("#compte-resultats")).toHaveText("1 104 anecdotes");
+  const json = page.waitForEvent("download");
+  await page.getByRole("button", { name: "JSON" }).click();
+  const contenu = JSON.parse(await readFile(await (await json).path(), "utf8")) as unknown[];
+  expect(contenu).toHaveLength(1104);
+});
+
+test("une anecdote piégée s'affiche en texte, jamais en code", async ({ page, context }) => {
+  await fauxSupabase(context, [
+    ligne(1, { texte: '<img src=x onerror="document.body.dataset.pirate=1"><b>gras</b>' }),
+  ]);
+  await entrer(page);
+  await expect(page.locator(".carte-texte")).toHaveText(/<img src=x/);
+  await expect(page.locator(".carte-texte b")).toHaveCount(0);
+  expect(await page.evaluate(() => document.body.dataset.pirate)).toBeUndefined();
+});
+
+test("rien ne déborde, même avec un très long mot", async ({ page, context }) => {
+  await fauxSupabase(context, [
+    ...QUELQUES,
+    ligne(9, { texte: `Mot${"o".repeat(400)} et https://exemple.fr/${"x".repeat(300)}` }),
+  ]);
+  await entrer(page);
+  await expect(page.locator(".carte")).toHaveCount(5);
+  await attendreRienQuiDeborde(page);
+});
+
+test("les coulisses ne parlent qu'à Supabase et ne sont pas indexées", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, QUELQUES);
+  await page.goto("/coulisses/");
+  const csp = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute("content");
+  expect(csp).toContain("connect-src https://e2e.supabase.co wss://e2e.supabase.co;");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+});

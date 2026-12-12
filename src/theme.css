@@ -1,0 +1,43 @@
+/* Thème du podcast, partagé par la page publique et les coulisses. */
+@import "@fontsource/anton/latin-400.css";
+@import "@fontsource/playfair-display/latin-400-italic.css";
+@import "tailwindcss";
+
+@plugin "daisyui" {
+  themes: false;
+}
+
+@plugin "daisyui/theme" {
+  name: "entremeufs";
+  default: true;
+  color-scheme: light;
+
+  --color-base-100: #ffe5f5;
+  --color-base-200: #ffd1ed;
+  --color-base-300: #ffb3e1;
+  --color-base-content: #141114;
+  --color-primary: #ff66c4;
+  --color-primary-content: #141114;
+  --color-secondary: #ffffff;
+  --color-secondary-content: #141114;
+  --color-accent: #ff66c4;
+  --color-accent-content: #141114;
+  --color-neutral: #141114;
+  --color-neutral-content: #ffe5f5;
+  --color-error: #b3003f;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 2px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-titre: "Anton", "Impact", sans-serif;
+  --font-voix: "Playfair Display", "Georgia", serif;
+}

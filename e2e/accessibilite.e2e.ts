@@ -1,0 +1,66 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { CODE, EQUIPE, fauxSupabase, ligne } from "./faux-supabase.ts";
+import { expect, EXS, ouvrir, test } from "./outils.ts";
+
+/** Vérification automatique d'accessibilité (contrastes, noms des boutons, structure…). */
+async function verifier(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    // Piège à robots : caché exprès aux lecteurs d'écran, hors écran.
+    .exclude(".piege")
+    .analyze();
+  const resume = violations.map(
+    ({ id, help, nodes }) => `${id} (${help}) : ${nodes.map((n) => n.target.join(" ")).join(", ")}`,
+  );
+  expect(resume).toEqual([]);
+}
+
+test("la page au chargement", async ({ page }) => {
+  await page.goto("./");
+  await verifier(page);
+});
+
+test("un thème ouvert avec son message d'erreur", async ({ page }) => {
+  await page.goto("./");
+  await ouvrir(page, EXS);
+  await page.locator("#envoyer").click();
+  await expect(page.locator(".theme-erreur").first()).not.toBeEmpty();
+  await verifier(page);
+});
+
+test("le merci après l'envoi", async ({ page }) => {
+  await page.goto("./");
+  await (await ouvrir(page, EXS)).champ.fill("anecdote");
+  await page.locator("#envoyer").click();
+  await expect(page.locator("#merci")).toBeVisible();
+  await verifier(page);
+});
+
+test("la modale de la BD", async ({ page }) => {
+  await page.goto("./?bd");
+  await expect(page.locator("#bd")).toHaveAttribute("open", "", { timeout: 4000 });
+  await verifier(page);
+});
+
+test("les coulisses : la porte d'entrée", async ({ page, context }) => {
+  await fauxSupabase(context);
+  await page.goto("/coulisses/");
+  await expect(page.getByLabel("Ton adresse e-mail")).toBeVisible();
+  await verifier(page);
+});
+
+test("les coulisses : le tableau, avec chaque statut", async ({ page, context }) => {
+  await fauxSupabase(context, [
+    ligne(1, { statut: "nouvelle", favori: true, note: "À garder" }),
+    ligne(2, { statut: "retenue", theme: "dates" }),
+    ligne(3, { statut: "lue", theme: "voisins" }),
+    ligne(4, { statut: "ecartee", theme: "evjf" }),
+  ]);
+  await page.goto("/coulisses/");
+  await page.getByLabel("Ton adresse e-mail").fill(EQUIPE);
+  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  await page.getByLabel("Code reçu par e-mail").fill(CODE);
+  await page.getByRole("button", { name: "Entrer" }).click();
+  await expect(page.locator(".carte")).toHaveCount(4);
+  await verifier(page);
+});

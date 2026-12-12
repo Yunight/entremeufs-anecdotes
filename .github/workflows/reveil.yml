@@ -1,0 +1,25 @@
+name: Réveil de Supabase
+
+# Secours de Vercel Cron (voir vercel.json) : l'offre gratuite de Supabase met un projet en pause
+# après une semaine sans activité. Tous les trois jours, on appelle /api/reveil.
+# À régler dans Settings > Secrets and variables > Actions :
+#   variable SITE_URL (https://…vercel.app ou le domaine), secret CRON_SECRET (le même que sur Vercel).
+on:
+  schedule:
+    - cron: "43 7 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reveiller:
+    runs-on: ubuntu-latest
+    if: vars.SITE_URL != ''
+    steps:
+      - run: >
+          curl --fail-with-body --silent --show-error --retry 3 --retry-delay 20
+          -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/reveil"
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}

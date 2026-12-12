@@ -1,0 +1,145 @@
+/**
+ * Reçoit les anecdotes de la page publique et les dépose dans Supabase. Seul ce code connaît la
+ * clé secrète : le navigateur du public ne parle jamais à la base.
+ */
+import { createHmac } from "node:crypto";
+import { TEXTE_MAX } from "../src/limites.js";
+import { themes } from "../src/themes.js";
+
+export type Reglages = {
+  /** Adresse du projet Supabase, `https://xxxx.supabase.co`. */
+  supabase: string;
+  /** Clé secrète (`sb_secret_…`, ou l'ancienne `service_role`). */
+  cle: string;
+  /** Sel de l'empreinte des adresses IP : sans lui, on ne peut pas retrouver une adresse. */
+  sel: string;
+};
+
+export type Anecdote = { theme: string; texte: string };
+
+/** Au-delà, le corps n'est même pas lu : dix anecdotes de 10 000 signes tiennent largement. */
+const CORPS_MAX = 300_000;
+const DELAI_MAX_MS = 10_000;
+const SLUGS = new Set(themes.map(({ slug }) => slug));
+
+export const MESSAGES = {
+  invalide: "Ça n'est pas parti : recharge la page et réessaie, ton texte est gardé.",
+  tropDEnvois: "Doucement ma puce, ça fait beaucoup d'envois d'un coup. Réessaie dans 10 minutes.",
+  panne: "Ça n'est pas parti, souci de notre côté. Réessaie un peu plus tard, ton texte est gardé.",
+} as const;
+
+export function reglagesDepuis(env: Record<string, string | undefined>): Reglages | undefined {
+  const { SUPABASE_URL, SUPABASE_SECRET_KEY, EMPREINTE_SEL } = env;
+  if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !EMPREINTE_SEL) return undefined;
+  return {
+    supabase: SUPABASE_URL.replace(/\/+$/, ""),
+    cle: SUPABASE_SECRET_KEY,
+    sel: EMPREINTE_SEL,
+  };
+}
+
+/** Vérifie la forme de l'envoi. Renvoie les anecdotes nettoyées, ou `null`. */
+export function lireAnecdotes(donnees: unknown): Anecdote[] | null {
+  if (typeof donnees !== "object" || donnees === null || !("anecdotes" in donnees)) return null;
+  const { anecdotes } = donnees;
+  if (!Array.isArray(anecdotes) || anecdotes.length === 0 || anecdotes.length > SLUGS.size) {
+    return null;
+  }
+  const vus = new Set<string>();
+  const propres: Anecdote[] = [];
+  for (const anecdote of anecdotes as unknown[]) {
+    if (typeof anecdote !== "object" || anecdote === null) return null;
+    const { theme, texte } = anecdote as Record<string, unknown>;
+    if (typeof theme !== "string" || !SLUGS.has(theme) || vus.has(theme)) return null;
+    if (typeof texte !== "string") return null;
+    const propre = texte.trim();
+    if (!propre || propre.length > TEXTE_MAX) return null;
+    vus.add(theme);
+    propres.push({ theme, texte: propre });
+  }
+  return propres;
+}
+
+/**
+ * Empreinte de l'adresse IP, pour limiter les envois en rafale. Elle change chaque jour : impossible
+ * de suivre quelqu'un d'un jour à l'autre, ni de remonter à l'adresse sans le sel.
+ */
+export function empreinte(ip: string, sel: string, maintenant = new Date()): string {
+  const jour = maintenant.toISOString().slice(0, 10);
+  return createHmac("sha256", sel).update(`${jour}|${ip}`).digest("base64url");
+}
+
+/** Sur Vercel, la première adresse de `x-forwarded-for` est posée par Vercel lui-même. */
+function adresseIp(requete: Request): string {
+  const transmise = requete.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return transmise || requete.headers.get("x-real-ip") || "inconnue";
+}
+
+function repondre(statut: number, corps: Record<string, unknown>): Response {
+  return Response.json(corps, { status: statut, headers: { "cache-control": "no-store" } });
+}
+
+function refuser(statut: number, erreur: string): Response {
+  return repondre(statut, { erreur });
+}
+
+export async function deposer(
+  requete: Request,
+  reglages: Reglages | undefined,
+  appeler: typeof fetch = fetch,
+): Promise<Response> {
+  if (requete.method !== "POST") return refuser(405, MESSAGES.invalide);
+
+  // Seule notre page peut poster : un autre site ne peut pas se servir de l'API depuis ses visiteurs.
+  const origine = requete.headers.get("origin");
+  if (origine && origine !== new URL(requete.url).origin) return refuser(403, MESSAGES.invalide);
+  if (!requete.headers.get("content-type")?.startsWith("application/json")) {
+    return refuser(415, MESSAGES.invalide);
+  }
+  if (Number(requete.headers.get("content-length") ?? 0) > CORPS_MAX) {
+    return refuser(413, MESSAGES.invalide);
+  }
+  const texte = await requete.text();
+  if (texte.length > CORPS_MAX) return refuser(413, MESSAGES.invalide);
+
+  let donnees: unknown;
+  try {
+    donnees = JSON.parse(texte);
+  } catch {
+    return refuser(400, MESSAGES.invalide);
+  }
+  const anecdotes = lireAnecdotes(donnees);
+  if (!anecdotes) return refuser(400, MESSAGES.invalide);
+
+  if (!reglages) {
+    console.error("Réglages Supabase absents : SUPABASE_URL, SUPABASE_SECRET_KEY, EMPREINTE_SEL");
+    return refuser(500, MESSAGES.panne);
+  }
+
+  // Les nouvelles clés (`sb_secret_…`) vont dans `apikey` seul, les anciennes aussi en `Bearer`.
+  const entetes: Record<string, string> = {
+    apikey: reglages.cle,
+    "content-type": "application/json",
+  };
+  if (!reglages.cle.startsWith("sb_")) entetes.authorization = `Bearer ${reglages.cle}`;
+
+  let reponse: Response;
+  try {
+    reponse = await appeler(`${reglages.supabase}/rest/v1/rpc/deposer_anecdotes`, {
+      method: "POST",
+      headers: entetes,
+      body: JSON.stringify({ empreinte: empreinte(adresseIp(requete), reglages.sel), anecdotes }),
+      signal: AbortSignal.timeout(DELAI_MAX_MS),
+    });
+  } catch (erreur) {
+    console.error("Supabase injoignable", erreur);
+    return refuser(502, MESSAGES.panne);
+  }
+
+  if (reponse.ok) return repondre(201, { ok: true });
+  if (reponse.status === 429) return refuser(429, MESSAGES.tropDEnvois);
+  if (reponse.status === 400) return refuser(400, MESSAGES.invalide);
+  // Jamais le contenu des anecdotes dans les journaux : seulement le code.
+  console.error(`Supabase a refusé le dépôt : ${reponse.status}`);
+  return refuser(502, MESSAGES.panne);
+}

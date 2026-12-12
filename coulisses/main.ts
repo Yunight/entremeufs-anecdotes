@@ -1,0 +1,528 @@
+import "./coulisses.css";
+import { themes } from "../src/themes.ts";
+import {
+  type Anecdote,
+  COLONNES,
+  NOMS_STATUTS,
+  STATUTS,
+  type Statut,
+  titreTheme,
+} from "./donnees.ts";
+import { enCsv, enJson, nomDeFichier } from "./export.ts";
+import {
+  appliquerFiltres,
+  ecrireFiltres,
+  type Filtres,
+  filtresActifs,
+  lireFiltres,
+} from "./filtres.ts";
+import { supabase } from "./supabase.ts";
+
+const PAR_PAGE = 50;
+const PAR_EXPORT = 1000;
+
+function trouver<T extends HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Élément #${id} introuvable`);
+  return element as T;
+}
+
+const chargement = trouver("chargement");
+const connexion = trouver("connexion");
+const refus = trouver("refus");
+const tableau = trouver("tableau");
+const compte = trouver("compte");
+const formEmail = trouver<HTMLFormElement>("form-email");
+const formCode = trouver<HTMLFormElement>("form-code");
+const champEmail = trouver<HTMLInputElement>("email");
+const champCode = trouver<HTMLInputElement>("code");
+const erreurConnexion = trouver("erreur-connexion");
+const formFiltres = trouver<HTMLFormElement>("filtres");
+const liste = trouver<HTMLOListElement>("liste");
+const vide = trouver("vide");
+const plus = trouver<HTMLButtonElement>("plus");
+const erreur = trouver("erreur");
+const compteResultats = trouver("compte-resultats");
+const reinitialiser = trouver<HTMLButtonElement>("reinitialiser");
+const envoiActif = trouver<HTMLButtonElement>("envoi-actif");
+const confirmer = trouver<HTMLDialogElement>("confirmer");
+const modele = trouver<HTMLTemplateElement>("modele-carte");
+
+// ---------- Écrans ----------
+
+type Ecran = "chargement" | "connexion" | "refus" | "tableau";
+function montrer(ecran: Ecran, email?: string): void {
+  chargement.hidden = ecran !== "chargement";
+  connexion.hidden = ecran !== "connexion";
+  refus.hidden = ecran !== "refus";
+  tableau.hidden = ecran !== "tableau";
+  compte.hidden = !email;
+  trouver("compte-email").textContent = email ?? "";
+}
+
+function signaler(zone: HTMLElement, message: string): void {
+  zone.textContent = message;
+  zone.hidden = message === "";
+}
+
+// ---------- Connexion ----------
+
+formEmail.addEventListener("submit", async (evenement) => {
+  evenement.preventDefault();
+  const email = champEmail.value.trim().toLowerCase();
+  if (!champEmail.checkValidity() || !email) {
+    signaler(erreurConnexion, "Écris une adresse e-mail valide.");
+    champEmail.focus();
+    return;
+  }
+  signaler(erreurConnexion, "");
+  // `shouldCreateUser: false` : seules les adresses déjà inscrites par l'équipe reçoivent un code.
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false },
+  });
+  // Même réponse que l'adresse existe ou non : la page ne dit pas qui fait partie de l'équipe.
+  if (error && error.status !== 400 && error.status !== 422) {
+    signaler(
+      erreurConnexion,
+      "Impossible d'envoyer le code pour l'instant. Réessaie dans une minute.",
+    );
+    return;
+  }
+  formEmail.hidden = true;
+  formCode.hidden = false;
+  trouver("code-envoye").textContent =
+    `Si ${email} fait partie de l'équipe, un code vient de partir.`;
+  champCode.focus();
+});
+
+formCode.addEventListener("submit", async (evenement) => {
+  evenement.preventDefault();
+  const token = champCode.value.replace(/\s/g, "");
+  if (!/^\d{6,10}$/.test(token)) {
+    signaler(erreurConnexion, "Le code fait 6 chiffres.");
+    champCode.focus();
+    return;
+  }
+  const { error } = await supabase.auth.verifyOtp({
+    email: champEmail.value.trim().toLowerCase(),
+    token,
+    type: "email",
+  });
+  if (error) {
+    signaler(erreurConnexion, "Code incorrect ou expiré. Vérifie-le ou demande-en un autre.");
+    champCode.select();
+    return;
+  }
+  signaler(erreurConnexion, "");
+  champCode.value = "";
+});
+
+trouver("autre-email").addEventListener("click", () => {
+  formCode.hidden = true;
+  formEmail.hidden = false;
+  signaler(erreurConnexion, "");
+  champEmail.focus();
+});
+
+trouver("deconnexion").addEventListener("click", () => {
+  void supabase.auth.signOut();
+});
+
+// ---------- Filtres ----------
+
+let filtres = lireFiltres(location.search);
+
+const puces = themes.map(({ slug, titre, dessin }) => {
+  const label = document.createElement("label");
+  label.className = "puce";
+  const case_ = Object.assign(document.createElement("input"), {
+    type: "checkbox",
+    name: "themes",
+    value: slug,
+  });
+  const image = Object.assign(document.createElement("img"), {
+    src: new URL(`../src/dessins/${dessin}.webp`, import.meta.url).href,
+    alt: "",
+    width: 32,
+    height: 32,
+  });
+  const nom = document.createElement("span");
+  nom.textContent = titre;
+  const nombre = document.createElement("span");
+  nombre.className = "puce-nombre";
+  label.append(case_, image, nom, nombre);
+  trouver("themes").append(label);
+  return { slug, case_, nombre };
+});
+
+/** Remplit le formulaire de filtres depuis l'état. */
+function afficherFiltres(): void {
+  const champs = formFiltres.elements;
+  (champs.namedItem("texte") as HTMLInputElement).value = filtres.texte;
+  (champs.namedItem("statut") as HTMLSelectElement).value = filtres.statut;
+  (champs.namedItem("favori") as HTMLInputElement).checked = filtres.favori;
+  (champs.namedItem("du") as HTMLInputElement).value = filtres.du;
+  (champs.namedItem("au") as HTMLInputElement).value = filtres.au;
+  (champs.namedItem("tri") as HTMLSelectElement).value = filtres.tri;
+  for (const { slug, case_ } of puces) case_.checked = filtres.themes.includes(slug);
+  reinitialiser.hidden = !filtresActifs(filtres);
+  envoiActif.hidden = !filtres.envoi;
+  for (const chiffre of document.querySelectorAll<HTMLButtonElement>(".chiffre")) {
+    chiffre.ariaPressed = String(chiffre.dataset.statut === filtres.statut);
+  }
+}
+
+/** Lit le formulaire de filtres. L'envoi suivi n'y figure pas : il vient d'un bouton de carte. */
+function lireFormulaire(): Filtres {
+  const donnees = new FormData(formFiltres);
+  const texte = (nom: string): string => {
+    const valeur = donnees.get(nom);
+    return typeof valeur === "string" ? valeur : "";
+  };
+  return lireFiltres(
+    ecrireFiltres({
+      texte: texte("texte"),
+      themes: donnees.getAll("themes").filter((v) => typeof v === "string"),
+      statut: texte("statut") as Statut | "",
+      favori: donnees.has("favori"),
+      du: texte("du"),
+      au: texte("au"),
+      envoi: filtres.envoi,
+      tri: donnees.get("tri") === "ancien" ? "ancien" : "recent",
+    }),
+  );
+}
+
+function changerFiltres(nouveaux: Filtres): void {
+  filtres = nouveaux;
+  history.replaceState(null, "", `${location.pathname}${ecrireFiltres(filtres)}`);
+  afficherFiltres();
+  void charger();
+}
+
+let attente: ReturnType<typeof setTimeout> | undefined;
+formFiltres.addEventListener("input", (evenement) => {
+  clearTimeout(attente);
+  // On laisse finir la frappe avant de chercher.
+  const delai = (evenement.target as HTMLElement).matches("[type=search]") ? 350 : 0;
+  attente = setTimeout(() => changerFiltres(lireFormulaire()), delai);
+});
+formFiltres.addEventListener("submit", (evenement) => {
+  evenement.preventDefault();
+  clearTimeout(attente);
+  changerFiltres(lireFormulaire());
+});
+reinitialiser.addEventListener("click", () => changerFiltres(lireFiltres("")));
+envoiActif.addEventListener("click", () => changerFiltres({ ...filtres, envoi: "" }));
+for (const chiffre of document.querySelectorAll<HTMLButtonElement>(".chiffre")) {
+  chiffre.addEventListener("click", () =>
+    changerFiltres({ ...filtres, statut: (chiffre.dataset.statut ?? "") as Statut | "" }),
+  );
+}
+
+// ---------- Statistiques ----------
+
+async function chargerStatistiques(): Promise<void> {
+  const { data, error } = await supabase.rpc("statistiques");
+  if (error || !data) return;
+  const lignes = data as { theme: string; statut: Statut; nombre: number }[];
+  const somme = (garder: (l: (typeof lignes)[number]) => boolean) =>
+    lignes.filter(garder).reduce((total, l) => total + Number(l.nombre), 0);
+  for (const chiffre of document.querySelectorAll<HTMLButtonElement>(".chiffre")) {
+    const statut = chiffre.dataset.statut;
+    const valeur = somme((l) => !statut || l.statut === statut);
+    const nombre = chiffre.querySelector("strong");
+    if (nombre) nombre.textContent = valeur.toLocaleString("fr-FR");
+  }
+  for (const { slug, nombre } of puces) {
+    nombre.textContent = String(somme((l) => l.theme === slug));
+  }
+}
+
+// ---------- Liste ----------
+
+let generation = 0;
+let chargees = 0;
+
+function requete(debut: number, fin: number) {
+  const base = supabase.from("anecdotes").select(COLONNES, { count: "exact" });
+  return appliquerFiltres(base, filtres).range(debut, fin);
+}
+
+const formatDate = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" });
+const formatRelatif = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto" });
+
+function ilYA(iso: string): string {
+  const secondes = (new Date(iso).getTime() - Date.now()) / 1000;
+  const unites: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["day", 86_400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  for (const [unite, duree] of unites) {
+    if (Math.abs(secondes) >= duree || unite === "minute") {
+      if (unite === "day" && Math.abs(secondes) > 7 * 86_400)
+        return formatDate.format(new Date(iso));
+      return formatRelatif.format(Math.round(secondes / duree), unite);
+    }
+  }
+  return "";
+}
+
+async function modifier(
+  carte: HTMLElement,
+  anecdote: Anecdote,
+  changement: Partial<Pick<Anecdote, "statut" | "favori" | "note">>,
+): Promise<void> {
+  const avant = { ...anecdote };
+  Object.assign(anecdote, changement);
+  remplirCarte(carte, anecdote);
+  // On relit la ligne : la base y a noté qui l'a modifiée.
+  const { data, error } = await supabase
+    .from("anecdotes")
+    .update(changement)
+    .eq("id", anecdote.id)
+    .select(COLONNES)
+    .single();
+  if (error || !data) {
+    Object.assign(anecdote, avant);
+    remplirCarte(carte, anecdote);
+    signaler(erreur, "La modification n'est pas passée. Réessaie.");
+    return;
+  }
+  Object.assign(anecdote, data);
+  remplirCarte(carte, anecdote);
+  signaler(erreur, "");
+  if ("statut" in changement || "favori" in changement) void chargerStatistiques();
+}
+
+function remplirCarte(carte: HTMLElement, anecdote: Anecdote): void {
+  carte.dataset.statut = anecdote.statut;
+  const favori = carte.querySelector<HTMLButtonElement>(".carte-favori");
+  if (favori) {
+    favori.ariaPressed = String(anecdote.favori);
+    favori.ariaLabel = anecdote.favori ? "Retirer des favorites" : "Mettre en favorite";
+    favori.title = favori.ariaLabel;
+  }
+  for (const bouton of carte.querySelectorAll<HTMLButtonElement>(".carte-statuts button")) {
+    bouton.ariaPressed = String(bouton.value === anecdote.statut);
+  }
+  const modif = carte.querySelector(".carte-modif");
+  if (modif) {
+    modif.textContent =
+      anecdote.modifie_le && anecdote.modifie_par
+        ? `Modifiée par ${anecdote.modifie_par.split("@")[0]}`
+        : "";
+  }
+}
+
+function creerCarte(anecdote: Anecdote): HTMLElement {
+  const fragment = modele.content.cloneNode(true) as DocumentFragment;
+  const carte = fragment.querySelector<HTMLElement>(".carte");
+  if (!carte) throw new Error("Modèle de carte incomplet");
+  const q = <T extends HTMLElement>(selecteur: string) => {
+    const element = carte.querySelector<T>(selecteur);
+    if (!element) throw new Error(`${selecteur} introuvable`);
+    return element;
+  };
+  carte.dataset.id = anecdote.id;
+  const theme = themes.find(({ slug }) => slug === anecdote.theme);
+  const dessin = q<HTMLImageElement>(".carte-dessin");
+  if (theme) dessin.src = new URL(`../src/dessins/${theme.dessin}.webp`, import.meta.url).href;
+  else dessin.remove();
+  q(".carte-theme").textContent = titreTheme(anecdote.theme);
+  const date = q<HTMLTimeElement>(".carte-date");
+  date.dateTime = anecdote.cree_le;
+  date.textContent = ilYA(anecdote.cree_le);
+  date.title = formatDate.format(new Date(anecdote.cree_le));
+  // Toujours en texte, jamais en HTML : une anecdote ne peut pas glisser de code dans la page.
+  const texte = q(".carte-texte");
+  texte.textContent = anecdote.texte;
+  const suite = q<HTMLButtonElement>(".carte-suite");
+  suite.addEventListener("click", () => {
+    const ouvert = carte.toggleAttribute("data-deplie");
+    suite.textContent = ouvert ? "Replier" : "Lire la suite";
+  });
+
+  q(".carte-favori").addEventListener("click", () => {
+    void modifier(carte, anecdote, { favori: !anecdote.favori });
+  });
+
+  const statuts = q(".carte-statuts");
+  statuts.ariaLabel = "Statut de l'anecdote";
+  for (const statut of STATUTS) {
+    const bouton = Object.assign(document.createElement("button"), {
+      type: "button",
+      value: statut,
+      className: "btn btn-xs join-item",
+      textContent: NOMS_STATUTS[statut],
+    });
+    bouton.addEventListener("click", () => {
+      if (anecdote.statut !== statut) void modifier(carte, anecdote, { statut });
+    });
+    statuts.append(bouton);
+  }
+
+  const note = q<HTMLTextAreaElement>(".carte-note textarea");
+  note.value = anecdote.note ?? "";
+  note.addEventListener("change", () => {
+    const valeur = note.value.trim() || null;
+    if (valeur !== anecdote.note) void modifier(carte, anecdote, { note: valeur });
+  });
+
+  q(".carte-envoi").addEventListener("click", () => {
+    changerFiltres({ ...lireFiltres(""), envoi: anecdote.envoi });
+    window.scrollTo({ top: 0 });
+  });
+  const copier = q<HTMLButtonElement>(".carte-copier");
+  copier.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(anecdote.texte);
+    copier.textContent = "Copiée";
+    setTimeout(() => (copier.textContent = "Copier"), 1500);
+  });
+  q(".carte-supprimer").addEventListener("click", () => {
+    confirmer.returnValue = "";
+    confirmer.showModal();
+    confirmer.querySelector<HTMLElement>("[autofocus]")?.focus();
+    confirmer.addEventListener(
+      "close",
+      async () => {
+        if (confirmer.returnValue !== "supprimer") return;
+        const { error } = await supabase.from("anecdotes").delete().eq("id", anecdote.id);
+        if (error) {
+          signaler(erreur, "La suppression n'est pas passée. Réessaie.");
+          return;
+        }
+        carte.remove();
+        chargees -= 1;
+        void chargerStatistiques();
+      },
+      { once: true },
+    );
+  });
+
+  remplirCarte(carte, anecdote);
+  return carte;
+}
+
+/** Montre « Lire la suite » seulement sous les textes vraiment coupés. */
+function marquerTextesCoupes(): void {
+  for (const carte of liste.querySelectorAll<HTMLElement>(".carte:not([data-deplie])")) {
+    const texte = carte.querySelector<HTMLElement>(".carte-texte");
+    const suite = carte.querySelector<HTMLButtonElement>(".carte-suite");
+    if (texte && suite) suite.hidden = texte.scrollHeight <= texte.clientHeight + 1;
+  }
+}
+addEventListener("resize", marquerTextesCoupes);
+
+async function charger(suite = false): Promise<void> {
+  const numero = ++generation;
+  const debut = suite ? chargees : 0;
+  plus.ariaBusy = "true";
+  if (!suite) liste.ariaBusy = "true";
+  const { data, count, error } = await requete(debut, debut + PAR_PAGE - 1);
+  // Une recherche plus récente est partie entre-temps : on laisse sa place.
+  if (numero !== generation) return;
+  plus.ariaBusy = null;
+  liste.ariaBusy = null;
+  if (error) {
+    signaler(erreur, "Impossible de charger les anecdotes. Recharge la page.");
+    return;
+  }
+  signaler(erreur, "");
+  const anecdotes = (data ?? []) as Anecdote[];
+  if (!suite) liste.replaceChildren();
+  liste.append(...anecdotes.map(creerCarte));
+  chargees = debut + anecdotes.length;
+  const total = count ?? chargees;
+  compteResultats.textContent =
+    total === 0
+      ? "Aucune anecdote"
+      : `${total.toLocaleString("fr-FR")} anecdote${total > 1 ? "s" : ""}`;
+  vide.hidden = total !== 0;
+  plus.hidden = chargees >= total;
+  marquerTextesCoupes();
+}
+
+plus.addEventListener("click", () => void charger(true));
+
+// ---------- Export ----------
+
+async function toutCharger(): Promise<Anecdote[]> {
+  const toutes: Anecdote[] = [];
+  for (let debut = 0; ; debut += PAR_EXPORT) {
+    const { data, error } = await requete(debut, debut + PAR_EXPORT - 1);
+    if (error) throw error;
+    toutes.push(...((data ?? []) as Anecdote[]));
+    if (!data || data.length < PAR_EXPORT) return toutes;
+  }
+}
+
+function telecharger(contenu: string, type: string, nom: string): void {
+  const lien = document.createElement("a");
+  lien.href = URL.createObjectURL(new Blob([contenu], { type }));
+  lien.download = nom;
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(lien.href), 10_000);
+}
+
+for (const [id, format] of [
+  ["export-csv", "csv"],
+  ["export-json", "json"],
+] as const) {
+  const bouton = trouver<HTMLButtonElement>(id);
+  bouton.addEventListener("click", async () => {
+    if (bouton.ariaBusy) return;
+    bouton.ariaBusy = "true";
+    try {
+      const anecdotes = await toutCharger();
+      if (format === "csv")
+        telecharger(enCsv(anecdotes), "text/csv;charset=utf-8", nomDeFichier("csv"));
+      else telecharger(enJson(anecdotes), "application/json", nomDeFichier("json"));
+    } catch {
+      signaler(erreur, "L'export n'a pas marché. Réessaie.");
+    } finally {
+      bouton.ariaBusy = null;
+    }
+  });
+}
+
+// ---------- Démarrage ----------
+
+let ouvert = false;
+
+async function entrer(email: string): Promise<void> {
+  // L'adresse est-elle dans l'équipe ? La base ne renvoie que sa propre ligne, ou rien.
+  const { data, error } = await supabase.from("equipe").select("email").limit(1);
+  if (error) {
+    montrer("connexion");
+    signaler(erreurConnexion, "Impossible de joindre la base. Recharge la page.");
+    return;
+  }
+  if (!data?.length) {
+    montrer("refus", email);
+    return;
+  }
+  montrer("tableau", email);
+  if (ouvert) return;
+  ouvert = true;
+  afficherFiltres();
+  await Promise.all([chargerStatistiques(), charger()]);
+}
+
+supabase.auth.onAuthStateChange((evenement, session) => {
+  // Hors de la boucle de Supabase : ses appels ne doivent pas attendre ici.
+  setTimeout(() => {
+    if (evenement === "TOKEN_REFRESHED" || evenement === "USER_UPDATED") return;
+    if (!session?.user.email) {
+      ouvert = false;
+      liste.replaceChildren();
+      formCode.hidden = true;
+      formEmail.hidden = false;
+      montrer("connexion");
+      return;
+    }
+    void entrer(session.user.email);
+  });
+});

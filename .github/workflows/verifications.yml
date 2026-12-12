@@ -1,0 +1,44 @@
+name: Vérifications
+
+# Tous les tests, sur chaque envoi et chaque demande de fusion. La mise en ligne, elle, est faite
+# par Vercel.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.28.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vp lint
+      - run: pnpm exec vp fmt --check
+      - run: pnpm test
+      - run: pnpm test:db
+        env:
+          PGURL: postgres://postgres:postgres@localhost:5432/postgres
+      - run: pnpm build
+        env:
+          VITE_SUPABASE_URL: https://exemple.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm test:e2e

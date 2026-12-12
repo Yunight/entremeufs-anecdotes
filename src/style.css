@@ -1,0 +1,365 @@
+@import "./theme.css";
+
+/* Le champ actif ne passe jamais sous la barre d'envoi. */
+html:has([data-pret]) {
+  scroll-padding-bottom: 6rem;
+}
+
+/* Hors @layer : ces règles doivent passer devant celles de daisyUI. */
+.page {
+  @apply min-h-dvh lg:grid lg:grid-cols-[minmax(22rem,40%)_minmax(0,1fr)];
+}
+
+/* Panneau rose : le logo, façon une de magazine, avec des dessins collés autour. */
+.affiche {
+  @apply relative flex flex-col items-center justify-center gap-2 overflow-hidden bg-primary px-4 pt-10 pb-8 text-center text-primary-content lg:sticky lg:top-0 lg:h-dvh lg:gap-6 lg:px-8 lg:py-0;
+
+  h1 {
+    @apply w-full max-w-[min(18.75rem,60vh)] sm:max-w-[min(24rem,60vh)] lg:max-w-lg;
+  }
+
+  h1 img {
+    @apply h-auto w-full;
+  }
+
+  > p {
+    @apply relative max-w-52 font-voix text-xl leading-snug text-balance lining-nums italic lg:max-w-none lg:text-2xl;
+  }
+}
+
+.sticker {
+  @apply absolute block w-(--m) max-w-[min(10rem,18vh)] rotate-(--angle) cursor-pointer lg:w-(--d) lg:max-w-56;
+
+  img {
+    @apply h-auto w-full;
+  }
+}
+
+/* À l'arrivée, le logo se pose comme un baiser puis les stickers se collent autour. En CSS, pour
+   partir dès le premier affichage : lancé par le JavaScript, le logo clignotait. */
+@media (prefers-reduced-motion: no-preference) {
+  #logo {
+    animation: baiser 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  .sticker img {
+    animation: colle 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    animation-delay: calc(0.45s + var(--i) * 0.11s);
+  }
+
+  .theme[open] .theme-contenu {
+    animation: deplie 0.25s ease-out;
+  }
+}
+
+@keyframes baiser {
+  from {
+    opacity: 0;
+    scale: 1.7;
+    rotate: -10deg;
+  }
+
+  25% {
+    opacity: 1;
+  }
+}
+
+@keyframes deplie {
+  from {
+    opacity: 0;
+    translate: 0 -0.75rem;
+  }
+}
+
+@keyframes colle {
+  from {
+    scale: 0;
+    rotate: -40deg;
+  }
+}
+
+main {
+  @apply mx-auto flex w-full max-w-3xl flex-col px-4 pt-7 sm:px-8 lg:pt-12;
+}
+
+h2 {
+  @apply font-titre text-4xl leading-tight font-normal lg:text-5xl;
+}
+
+/* `basculer` (main.ts) s'occupe déjà de garder le titre touché à sa place. */
+#themes {
+  overflow-anchor: none;
+}
+
+.intro {
+  @apply mt-1 mb-3 text-base;
+}
+
+/* Un thème : un gros titre qui se déplie. */
+.theme {
+  @apply scroll-mt-4 rounded-none border-b-2 border-neutral;
+
+  /* La hauteur change d'un coup : sinon la page bouge encore quand on la fait défiler. */
+  &::details-content {
+    transition: none;
+  }
+}
+
+.theme-titre {
+  @apply flex min-h-20 items-center gap-3 py-2 ps-0 pe-9 font-titre text-2xl leading-tight font-normal transition-colors hover:text-[#a30068] focus-visible:outline-offset-[-2px] sm:gap-4 sm:text-3xl;
+
+  /* Le + de daisyUI, recentré. */
+  &::after {
+    @apply end-1 top-1/2 h-auto -translate-y-1/2 text-3xl leading-none;
+  }
+}
+
+.theme-vignette {
+  @apply size-16 shrink-0 object-contain transition-[scale,rotate] duration-200 ease-out;
+
+  .theme-titre:hover & {
+    @apply scale-115 -rotate-6;
+  }
+
+  .theme[open] & {
+    @apply hidden;
+  }
+}
+
+.theme-ecrit {
+  @apply ms-auto hidden font-sans text-sm;
+
+  .theme[data-ecrit] & {
+    @apply inline-flex;
+  }
+}
+
+.theme-contenu {
+  @apply grid grid-cols-[minmax(0,1fr)] gap-4 px-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6;
+}
+
+/* Sur les écrans peu hauts, le dessin rapetisse : titre, dessin et champ tiennent au-dessus du
+   clavier quand un thème s'ouvre au doigt. */
+.theme-dessin {
+  @apply mx-auto h-36 w-auto max-w-full object-contain py-1 sm:h-48 [@media(max-height:44rem)]:h-24;
+}
+
+.theme-sous-titre {
+  @apply mb-3 font-voix text-lg leading-snug italic;
+}
+
+/* Coupe aussi un mot sans fin (lien, « ffffff… ») : sinon le champ, qui grandit avec son texte,
+   élargit toute la page. */
+.theme .textarea {
+  @apply field-sizing-content min-h-39 wrap-anywhere border-neutral bg-white text-base-content placeholder:text-[#6b5a66] aria-invalid:border-error;
+}
+
+.theme-erreur {
+  @apply mt-2 font-bold text-error empty:hidden;
+}
+
+/* Hors de l'écran plutôt que masqué : un robot repère un champ masqué. */
+.piege {
+  @apply absolute -left-[9999px];
+}
+
+/* La barre d'envoi suit l'écran dès qu'une anecdote est écrite. */
+.envoi {
+  @apply flex flex-col gap-3 bg-base-100 py-4 sm:items-start;
+
+  [data-pret] > & {
+    @apply sticky bottom-0 z-1;
+  }
+
+  /* Sauf pendant qu'on écrit au doigt : avec le clavier ouvert, elle cacherait le texte. */
+  @media (pointer: coarse) {
+    [data-pret]:has(textarea:focus) > & {
+      @apply static;
+    }
+  }
+
+  .alert {
+    @apply w-full text-base;
+  }
+}
+
+main .btn,
+#confirmer .btn {
+  @apply h-12 border-neutral px-7 font-titre text-xl font-normal hover:bg-neutral hover:text-primary aria-busy:pointer-events-none;
+}
+
+.envoi .btn {
+  @apply w-full sm:w-auto;
+}
+
+.promesse {
+  @apply text-sm;
+}
+
+.brouillon {
+  @apply mt-4 hidden flex-wrap items-center justify-between gap-x-6 gap-y-3 text-sm;
+
+  [data-pret] > & {
+    @apply flex;
+  }
+}
+
+#confirmer p {
+  @apply mt-2 text-base;
+}
+
+#merci {
+  @apply flex flex-col items-start gap-4 py-4 outline-none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  img {
+    @apply h-64 w-auto;
+  }
+
+  p {
+    @apply font-voix text-xl leading-snug italic;
+  }
+}
+
+main footer {
+  @apply mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-8 text-base;
+
+  nav {
+    @apply flex gap-3;
+  }
+
+  .btn {
+    @apply size-12 px-0;
+  }
+}
+
+/* Pluie de dessins après l'envoi. */
+.pluie {
+  @apply pointer-events-none fixed inset-0 z-2 overflow-hidden;
+
+  img {
+    @apply absolute top-full w-28 sm:w-36;
+  }
+}
+
+/* 0 et non 1 ms : daisyUI rend une fenêtre visible d'un coup (0 s) pour que le focus puisse s'y
+   poser. Avec 1 ms, elle était encore invisible à l'ouverture et le focus restait derrière. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0s !important;
+  }
+}
+
+/* Annonce de la BD : une case de BD rose, bordée de noir, avec des dessins qui dépassent. */
+#bd .btn {
+  @apply h-12 border-neutral px-7 font-titre text-xl font-normal;
+}
+
+.bd-boite {
+  @apply relative mt-16 overflow-visible border-4 border-neutral bg-primary pt-10 sm:pt-12 text-center text-primary-content shadow-[0.5rem_0.5rem_0_#141114];
+
+  h2 {
+    @apply mt-1 text-[2.75rem] leading-none text-balance uppercase sm:text-6xl;
+  }
+
+  #bd-texte {
+    @apply mx-auto mt-3 max-w-xs text-lg leading-snug text-balance;
+  }
+
+  .modal-action {
+    @apply mt-6 flex-col gap-3 sm:flex-row-reverse sm:justify-center;
+
+    form,
+    .btn {
+      @apply w-full sm:w-auto;
+    }
+  }
+
+  #bd-reserver {
+    @apply hover:bg-white hover:text-neutral;
+  }
+
+  .btn-ghost {
+    @apply hover:bg-neutral hover:text-primary;
+  }
+}
+
+.bd-dessins {
+  @apply absolute inset-x-0 -top-20 flex items-end justify-center gap-1;
+
+  img {
+    @apply h-24 w-auto max-w-[30%] object-contain sm:h-28;
+  }
+
+  img:nth-child(1) {
+    @apply -rotate-12;
+  }
+
+  img:nth-child(3) {
+    @apply rotate-12;
+  }
+}
+
+.bd-tampon {
+  @apply absolute -top-4 -right-3 rotate-6 rounded-lg bg-neutral px-3 py-1.5 font-titre text-lg text-primary uppercase sm:-right-6 sm:text-xl;
+}
+
+.bd-accroche {
+  @apply font-voix text-xl text-balance italic;
+}
+
+/* Écrans peu hauts (petits téléphones) : tout se resserre pour que la case tienne en entier. */
+@media (max-height: 40rem) {
+  .bd-boite {
+    @apply mt-12 pt-8;
+
+    h2 {
+      @apply text-4xl;
+    }
+  }
+
+  .bd-dessins {
+    @apply -top-16;
+
+    img {
+      @apply h-20;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #bd[open] .bd-boite {
+    animation: colle 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  #bd[open] .bd-dessins img {
+    animation: colle 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  #bd[open] .bd-dessins img:nth-child(1) {
+    animation-delay: 0.25s;
+  }
+
+  #bd[open] .bd-dessins img:nth-child(2) {
+    animation-delay: 0.35s;
+  }
+
+  #bd[open] .bd-dessins img:nth-child(3) {
+    animation-delay: 0.45s;
+  }
+
+  #bd[open] .bd-tampon {
+    animation: tampon 0.35s ease-in 0.6s backwards;
+  }
+}
+
+/* Le tampon de la date tombe sur la case. */
+@keyframes tampon {
+  from {
+    opacity: 0;
+    scale: 2.5;
+  }
+}
