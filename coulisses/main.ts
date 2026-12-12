@@ -79,7 +79,7 @@ formEmail.addEventListener("submit", async (evenement) => {
   // `shouldCreateUser: false` : seules les adresses déjà inscrites par l'équipe reçoivent un code.
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { shouldCreateUser: false },
+    options: { shouldCreateUser: false, emailRedirectTo: `${location.origin}/coulisses/` },
   });
   // Même réponse que l'adresse existe ou non : la page ne dit pas qui fait partie de l'équipe.
   if (error && error.status !== 400 && error.status !== 422) {
@@ -92,7 +92,7 @@ formEmail.addEventListener("submit", async (evenement) => {
   formEmail.hidden = true;
   formCode.hidden = false;
   trouver("code-envoye").textContent =
-    `Si ${email} fait partie de l'équipe, un code vient de partir.`;
+    `Si ${email} fait partie de l'équipe, un e-mail vient de partir : clique sur son lien, ou entre ici le code qu'il contient.`;
   champCode.focus();
 });
 
@@ -117,6 +117,13 @@ formCode.addEventListener("submit", async (evenement) => {
   signaler(erreurConnexion, "");
   champCode.value = "";
 });
+
+// Lien expiré ou déjà utilisé : Supabase revient avec l'erreur dans l'ancre de l'adresse.
+const retour = new URLSearchParams(location.hash.slice(1));
+if (retour.has("error")) {
+  signaler(erreurConnexion, "Ce lien a expiré ou a déjà servi. Demande-en un autre.");
+  history.replaceState(null, "", location.pathname + location.search);
+}
 
 trouver("autre-email").addEventListener("click", () => {
   formCode.hidden = true;

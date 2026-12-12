@@ -27,11 +27,18 @@ e2e/            tests dans de vrais navigateurs
    (Ou, avec la CLI : `supabase link` puis `supabase db push`.)
 3. **Authentication → Sign In / Providers** : laisser « Email » actif, **désactiver « Allow new
    users to sign up »**. Personne ne peut alors se créer un compte tout seul.
-4. **Authentication → Emails → Magic Link** : mettre le code dans le message, par exemple :
+4. **Authentication → URL Configuration** : *Site URL* = `https://<ton-site>.vercel.app/coulisses/`,
+   et ajouter la même adresse dans *Redirect URLs*. C'est là que ramène le lien de l'e-mail de
+   connexion : il suffit de cliquer dessus.
+   Facultatif, avec un SMTP à soi (Resend, Brevo…) : **Authentication → Emails → Magic Link** permet
+   alors d'ajouter aussi un code à 6 chiffres, pratique pour ouvrir le mail sur un autre appareil :
    ```html
    <h2>Ton code pour les coulisses</h2>
    <p style="font-size:2rem;letter-spacing:.3em"><strong>{{ .Token }}</strong></p>
+   <p><a href="{{ .ConfirmationURL }}">Ou entre directement</a></p>
    ```
+   Sans SMTP à soi, les modèles ne sont pas modifiables et Supabase n'envoie que quelques mails
+   par heure : assez pour une petite équipe.
 5. Pour chaque personne de l'équipe :
    - **Authentication → Users → Add user → Create new user** avec son adresse (sans mot de passe,
      « Auto confirm » coché) ;

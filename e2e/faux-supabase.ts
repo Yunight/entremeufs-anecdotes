@@ -52,6 +52,19 @@ function session(email: string) {
   };
 }
 
+/** L'ancre de l'adresse où ramène le lien reçu par e-mail (flux « implicit » de Supabase). */
+export function retourDuLien(email: string): string {
+  const { access_token, refresh_token, expires_in, expires_at, token_type } = session(email);
+  return `#${new URLSearchParams({
+    access_token,
+    refresh_token,
+    expires_in: String(expires_in),
+    expires_at: String(expires_at),
+    token_type,
+    type: "magiclink",
+  })}`;
+}
+
 /** Une anecdote de test. `il_y_a` en heures. */
 export function ligne(id: number, champs: Partial<Ligne> & { il_y_a?: number } = {}): Ligne {
   const { il_y_a = id, ...reste } = champs;
@@ -102,6 +115,8 @@ export type FauxSupabase = {
   lignes: Ligne[];
   /** Adresses qui ont demandé un code. */
   codesDemandes: string[];
+  /** Pages où le lien de l'e-mail doit ramener. */
+  redirections: (string | null)[];
   /** Filtres reçus par la dernière lecture des anecdotes. */
   derniereLecture: URLSearchParams | undefined;
   /** Fait échouer la prochaine modification. */
@@ -117,6 +132,7 @@ export async function fauxSupabase(
     // Copie : un test qui modifie une anecdote ne change pas celles des tests suivants.
     lignes: lignes.map((l) => ({ ...l })),
     codesDemandes: [],
+    redirections: [],
     derniereLecture: undefined,
     panneAuProchainChangement: false,
   };
@@ -130,6 +146,7 @@ export async function fauxSupabase(
 
     if (chemin === "/auth/v1/otp") {
       etat.codesDemandes.push((requete.postDataJSON() as { email: string }).email);
+      etat.redirections.push(url.searchParams.get("redirect_to"));
       return route.fulfill({ json: {} });
     }
     if (chemin === "/auth/v1/verify") {
@@ -142,6 +159,14 @@ export async function fauxSupabase(
       }
       connectee = email;
       return route.fulfill({ json: session(email) });
+    }
+    if (chemin === "/auth/v1/user") {
+      // Arrivée par le lien de l'e-mail : la session vient du jeton, pas d'un code vérifié ici.
+      const jeton = requete.headers()["authorization"]?.split(" ")[1]?.split(".")[1];
+      if (!connectee && jeton) {
+        connectee = (JSON.parse(Buffer.from(jeton, "base64url").toString()) as { email: string })
+          .email;
+      }
     }
     if (chemin === "/auth/v1/user") return route.fulfill({ json: session(connectee ?? "").user });
     if (chemin === "/auth/v1/logout") {

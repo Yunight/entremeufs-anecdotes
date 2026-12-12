@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { attendreRienQuiDeborde, expect, test } from "./outils.ts";
-import { CODE, EQUIPE, fauxSupabase, type Ligne, ligne } from "./faux-supabase.ts";
+import { CODE, EQUIPE, fauxSupabase, type Ligne, ligne, retourDuLien } from "./faux-supabase.ts";
 
 async function entrer(page: Page, email = EQUIPE) {
   await page.goto("/coulisses/");
@@ -48,6 +48,33 @@ test("connexion par code : la porte, puis le tableau", async ({ page, context })
   await expect(page.locator("#compte-resultats")).toHaveText("4 anecdotes");
   await page.getByRole("button", { name: "Sortir" }).click();
   await expect(page.getByRole("heading", { name: "Réservé à l'équipe" })).toBeVisible();
+});
+
+test("connexion par le lien de l'e-mail, même sans code", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await page.goto("/coulisses/");
+  await page.getByLabel("Ton adresse e-mail").fill(EQUIPE);
+  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  await expect(page.locator("#code-envoye")).toContainText("clique sur son lien");
+  expect(supabase.redirections).toEqual([new URL("/coulisses/", page.url()).href]);
+
+  // Le lien, ouvert dans un autre onglet : la session arrive dans l'ancre, qui disparaît aussitôt.
+  const autre = await context.newPage();
+  await autre.goto(`/coulisses/${retourDuLien(EQUIPE)}`);
+  await expect(autre.locator("#compte-resultats")).toHaveText("4 anecdotes");
+  await expect(autre).not.toHaveURL(/access_token/);
+});
+
+test("un lien expiré ramène à la porte avec un message", async ({ page, context }) => {
+  await fauxSupabase(context, QUELQUES);
+  await page.goto(
+    "/coulisses/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid",
+  );
+  await expect(page.getByRole("alert")).toHaveText(
+    "Ce lien a expiré ou a déjà servi. Demande-en un autre.",
+  );
+  await expect(page.getByRole("heading", { name: "Réservé à l'équipe" })).toBeVisible();
+  await expect(page).not.toHaveURL(/error/);
 });
 
 test("hors de l'équipe : le refus, aucune anecdote", async ({ page, context }) => {
