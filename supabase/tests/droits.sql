@@ -73,7 +73,7 @@ set role authenticated;
 set request.jwt.claims = '{"email":"curieuse@exemple.fr"}';
 do $$ begin
   assert (select count(*) from public.anecdotes) = 0, 'hors équipe : aucune anecdote visible';
-  assert not public.est_equipe(), 'hors équipe';
+  assert not prive.est_equipe(), 'hors équipe';
   assert (select count(*) from public.equipe) = 0, 'ne voit pas l''équipe';
   update public.anecdotes set favori = true;
   delete from public.anecdotes;
@@ -91,7 +91,7 @@ set request.jwt.claims = '{"email":"Animatrice@Exemple.fr"}';
 do $$
 declare cible uuid;
 begin
-  assert public.est_equipe(), 'fait partie de l''équipe';
+  assert prive.est_equipe(), 'fait partie de l''équipe';
   assert (select count(*) from public.equipe) = 1, 'voit sa propre ligne';
   assert (select count(*) from public.anecdotes) = 10, 'lit tout';
   assert (select sum(nombre) from public.statistiques()) = 10, 'statistiques complètes';
