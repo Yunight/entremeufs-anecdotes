@@ -176,6 +176,10 @@ main {
   }
 }
 
+.resultats-option {
+  @apply cursor-pointer gap-2 text-sm text-base-content;
+}
+
 .resultats-export {
   @apply ml-auto flex gap-1;
 }
@@ -200,6 +204,11 @@ main {
 
   &[data-statut="lue"] {
     --couleur: var(--statut-lue);
+  }
+
+  /* Cochée à la main : contour épais, pour voir d'un coup d'œil ce qui partira à l'export. */
+  &:has(.carte-choix:checked) {
+    @apply outline-4 outline-offset-2 outline-primary;
   }
 
   /* Écartée : en retrait, pour qu'elle se voie moins sans devenir illisible. */
@@ -230,8 +239,16 @@ main {
   @apply text-xl leading-tight tracking-wide;
 }
 
-.carte-date {
+.carte-meta {
   @apply text-sm text-base-content/80;
+}
+
+.carte-longueur {
+  @apply font-medium;
+}
+
+.carte-choix {
+  @apply mt-4 shrink-0 border-neutral bg-base-100 checked:border-neutral checked:bg-neutral checked:text-neutral-content;
 }
 
 .carte-favori {
@@ -246,7 +263,8 @@ main {
 .carte-texte {
   @apply line-clamp-6 text-[1.0625rem] leading-relaxed whitespace-pre-line wrap-anywhere text-pretty;
 
-  .carte[data-deplie] & {
+  .carte[data-deplie] &,
+  .liste[data-entier] & {
     @apply line-clamp-none;
   }
 }
@@ -302,6 +320,19 @@ main {
 
   .carte-supprimer {
     @apply text-error;
+  }
+}
+
+/* Barre de la sélection : collée en bas de l'écran, au-dessus des cartes. */
+.selection {
+  @apply sticky bottom-3 z-10 mt-6 flex flex-wrap items-center gap-2 rounded-box border-2 border-neutral bg-neutral p-3 text-neutral-content shadow-[0.25rem_0.25rem_0_#ff66c4];
+
+  > p {
+    @apply mr-auto font-titre text-xl uppercase;
+  }
+
+  .btn-ghost {
+    @apply text-neutral-content hover:bg-neutral-content/15;
   }
 }
 

@@ -161,6 +161,30 @@ test("une modification qui échoue est annulée à l'écran et signalée", async
   );
 });
 
+test("deux clics rapprochés : la réponse lente du premier n'efface pas le second", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  const chat = carte(page, "mon chat");
+  supabase.lenteurAuProchainChangement = 800;
+  await chat.getByRole("button", { name: "Retenue" }).click();
+  await chat.getByRole("button", { name: "Mettre en favorite" }).click();
+  await expect(chat.locator(".carte-modif")).toHaveText("Modifiée par animatrice");
+  // La réponse lente (sans l'étoile) arrive après : l'étoile reste, le statut aussi.
+  await page.waitForTimeout(1000);
+  await expect(chat.getByRole("button", { name: "Retirer des favorites" })).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Retenue" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(supabase.lignes.find((l) => l.texte.includes("mon chat"))).toMatchObject({
+    statut: "retenue",
+    favori: true,
+  });
+});
+
 test("supprimer demande confirmation", async ({ page, context }) => {
   const supabase = await fauxSupabase(context, QUELQUES);
   await entrer(page);
@@ -233,6 +257,71 @@ test("export CSV : toutes les anecdotes filtrées, formules neutralisées", asyn
   await page.getByRole("button", { name: "JSON" }).click();
   const contenu = JSON.parse(await readFile(await (await json).path(), "utf8")) as unknown[];
   expect(contenu).toHaveLength(1104);
+});
+
+test("sélection à la main : cocher, garder malgré les filtres, exporter", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  await expect(page.locator(".carte")).toHaveCount(4);
+  const barre = page.getByRole("region", { name: "Sélection" });
+  await expect(barre).toBeHidden();
+
+  await carte(page, "Il est parti avec mon chat").getByRole("checkbox").check();
+  await expect(barre).toContainText("1 sélectionnée");
+
+  // Un filtre cache la carte cochée : la sélection, elle, reste.
+  await page.locator(".puce", { hasText: "Les pires dates" }).click();
+  await expect(page.locator("#compte-resultats")).toHaveText("1 anecdote");
+  await carte(page, "Il est venu avec sa mère").getByRole("checkbox").check();
+  await expect(barre).toContainText("2 sélectionnées");
+
+  await page.getByRole("button", { name: "Tout réafficher" }).click();
+  await expect(carte(page, "Il est parti avec mon chat").getByRole("checkbox")).toBeChecked();
+
+  const telechargement = page.waitForEvent("download");
+  await barre.getByRole("button", { name: "Exporter la sélection en CSV" }).click();
+  const fichier = await telechargement;
+  expect(fichier.suggestedFilename()).toMatch(/-selection\.csv$/);
+  const lignes = (await readFile(await fichier.path(), "utf8")).trim().split("\r\n");
+  expect(lignes).toHaveLength(3);
+  // Plus récente d'abord, quel que soit l'ordre des clics.
+  expect(lignes[1]).toContain("Il est parti avec mon chat");
+  expect(lignes[2]).toContain("Il est venu avec sa mère");
+
+  await page.getByRole("button", { name: "Sélectionner les affichées" }).click();
+  await expect(barre).toContainText("4 sélectionnées");
+  await barre.getByRole("button", { name: "Tout désélectionner" }).click();
+  await expect(barre).toBeHidden();
+  await expect(page.locator(".carte-choix:checked")).toHaveCount(0);
+});
+
+test("les longues histoires : « Lire la suite », ou tout en entier", async ({ page, context }) => {
+  const longue = `Début de l'histoire. ${"Et puis il s'est passé autre chose. ".repeat(80)}La toute fin.`;
+  await fauxSupabase(context, [ligne(1, { texte: longue })]);
+  await entrer(page);
+  const fin = page.getByText("La toute fin.", { exact: false });
+  await expect(page.locator(".carte-meta")).toContainText("566 mots, ≈ 4 min à voix haute");
+
+  // Coupée par défaut, la fin n'est pas visible.
+  await expect(page.getByRole("button", { name: "Lire la suite" })).toBeVisible();
+  const texte = page.locator(".carte-texte");
+  expect(await texte.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
+
+  await page.getByRole("button", { name: "Lire la suite" }).click();
+  expect(await texte.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(false);
+  await page.getByRole("button", { name: "Replier" }).click();
+
+  // « Textes en entier » : plus de coupure nulle part, et le choix tient au rechargement.
+  await page.getByLabel("Textes en entier").check();
+  expect(await texte.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(false);
+  await expect(page.getByRole("button", { name: "Lire la suite" })).toBeHidden();
+  await page.reload();
+  await expect(page.getByLabel("Textes en entier")).toBeChecked();
+  await expect(fin).toBeVisible();
+  expect(await texte.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(false);
 });
 
 test("une anecdote piégée s'affiche en texte, jamais en code", async ({ page, context }) => {

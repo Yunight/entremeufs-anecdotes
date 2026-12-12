@@ -121,6 +121,8 @@ export type FauxSupabase = {
   derniereLecture: URLSearchParams | undefined;
   /** Fait échouer la prochaine modification. */
   panneAuProchainChangement: boolean;
+  /** Retarde la réponse de la prochaine modification (déjà enregistrée), en millisecondes. */
+  lenteurAuProchainChangement: number;
 };
 
 export async function fauxSupabase(
@@ -135,6 +137,7 @@ export async function fauxSupabase(
     redirections: [],
     derniereLecture: undefined,
     panneAuProchainChangement: false,
+    lenteurAuProchainChangement: 0,
   };
   let connectee: string | undefined;
 
@@ -213,7 +216,12 @@ export async function fauxSupabase(
         }
         // `.select().single()` après une modification : la ligne telle que la base l'a gardée.
         if (requete.headers().accept?.includes("vnd.pgrst.object")) {
-          return route.fulfill({ json: choisies[0], headers: CORS });
+          // Copie : la réponse montre la ligne à cet instant, même si elle arrive en retard.
+          const reponse = { ...choisies[0] };
+          const lenteur = etat.lenteurAuProchainChangement;
+          etat.lenteurAuProchainChangement = 0;
+          if (lenteur) await new Promise((fini) => setTimeout(fini, lenteur));
+          return route.fulfill({ json: reponse, headers: CORS });
         }
         return route.fulfill({ status: 204, headers: CORS });
       }

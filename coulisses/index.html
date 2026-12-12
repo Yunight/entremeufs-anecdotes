@@ -126,6 +126,13 @@
 
         <div class="resultats-entete">
           <p id="compte-resultats" aria-live="polite"></p>
+          <label class="label resultats-option">
+            <input id="textes-entiers" type="checkbox" class="toggle toggle-sm" />
+            Textes en entier
+          </label>
+          <button id="tout-choisir" class="btn btn-sm btn-ghost" type="button">
+            Sélectionner les affichées
+          </button>
           <button id="envoi-actif" class="btn btn-sm btn-primary" type="button" hidden>
             Un seul envoi ✕
           </button>
@@ -133,7 +140,12 @@
             Tout réafficher
           </button>
           <div class="resultats-export">
-            <button id="export-csv" class="btn btn-sm btn-neutral" type="button">
+            <button
+              id="export-csv"
+              class="btn btn-sm btn-neutral"
+              type="button"
+              title="Toutes les anecdotes qui correspondent aux filtres"
+            >
               Exporter en CSV
             </button>
             <button id="export-json" class="btn btn-sm btn-ghost" type="button">JSON</button>
@@ -149,16 +161,33 @@
         <button id="plus" class="btn btn-primary btn-lg plus" type="button" hidden>
           Voir plus
         </button>
+
+        <!-- Sélection faite à la main : reste en bas de l'écran tant qu'elle n'est pas vide. -->
+        <section id="selection" class="selection" aria-label="Sélection" hidden>
+          <p id="selection-nombre" aria-live="polite"></p>
+          <button id="selection-csv" class="btn btn-sm btn-primary" type="button">
+            Exporter la sélection en CSV
+          </button>
+          <button id="selection-json" class="btn btn-sm btn-primary btn-outline" type="button">
+            En JSON
+          </button>
+          <button id="selection-vider" class="btn btn-sm btn-ghost" type="button">
+            Tout désélectionner
+          </button>
+        </section>
       </div>
     </main>
 
     <template id="modele-carte">
       <li class="carte">
         <header class="carte-entete">
+          <input class="carte-choix checkbox" type="checkbox" />
           <img class="carte-dessin" alt="" width="48" height="48" loading="lazy" />
           <div>
             <h2 class="carte-theme"></h2>
-            <time class="carte-date"></time>
+            <p class="carte-meta">
+              <time class="carte-date"></time><span class="carte-longueur"></span>
+            </p>
           </div>
           <button class="carte-favori btn btn-ghost btn-square" type="button">★</button>
         </header>

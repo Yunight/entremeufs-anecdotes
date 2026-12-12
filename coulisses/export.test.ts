@@ -50,4 +50,7 @@ test("le nom du fichier porte la date du jour", () => {
   expect(nomDeFichier("csv", new Date("2026-12-12T23:30:00Z"))).toBe(
     "anecdotes-entre-meufs-2026-12-13.csv",
   );
+  expect(nomDeFichier("json", new Date("2026-12-12T10:00:00Z"), true)).toBe(
+    "anecdotes-entre-meufs-2026-12-12-selection.json",
+  );
 });

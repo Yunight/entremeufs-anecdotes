@@ -4,7 +4,8 @@ La page « Raconte ton anecdote » du podcast Entre Meufs, avec sa propre base d
 
 - **`/`** : la page publique, celle du dépôt `entremeufs`, qui envoie désormais à notre API ;
 - **`/coulisses/`** : le tableau de bord de l'équipe pour lire, trier, chercher, annoter et
-  exporter les anecdotes.
+  exporter les anecdotes (toutes celles des filtres, ou une sélection cochée à la main). Les
+  longues histoires se lisent en entier, avec leur durée à voix haute.
 
 Stack : Vite+ (TypeScript, Tailwind, daisyUI), Supabase (Postgres + connexion par e-mail), Vercel
 (site + fonctions `api/`). Choix et règles détaillés : [`docs/design.md`](docs/design.md).

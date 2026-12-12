@@ -3,6 +3,7 @@ import { themes } from "../src/themes.ts";
 import {
   type Anecdote,
   COLONNES,
+  longueur,
   NOMS_STATUTS,
   STATUTS,
   type Statut,
@@ -47,6 +48,9 @@ const reinitialiser = trouver<HTMLButtonElement>("reinitialiser");
 const envoiActif = trouver<HTMLButtonElement>("envoi-actif");
 const confirmer = trouver<HTMLDialogElement>("confirmer");
 const modele = trouver<HTMLTemplateElement>("modele-carte");
+const textesEntiers = trouver<HTMLInputElement>("textes-entiers");
+const toutChoisir = trouver<HTMLButtonElement>("tout-choisir");
+const barreSelection = trouver("selection");
 
 // ---------- Écrans ----------
 
@@ -277,12 +281,29 @@ function ilYA(iso: string): string {
   return "";
 }
 
+type Modifiable = Pick<Anecdote, "statut" | "favori" | "note">;
+
+/**
+ * Dernière demande envoyée pour chaque champ de chaque anecdote. Deux clics rapprochés (statut puis
+ * étoile) partent en même temps : la réponse du premier ne doit pas effacer le second à l'écran.
+ */
+const demandes = new WeakMap<Anecdote, Partial<Record<keyof Modifiable, number>>>();
+let numeroDemande = 0;
+
 async function modifier(
   carte: HTMLElement,
   anecdote: Anecdote,
-  changement: Partial<Pick<Anecdote, "statut" | "favori" | "note">>,
+  changement: Partial<Modifiable>,
 ): Promise<void> {
-  const avant = { ...anecdote };
+  const numero = ++numeroDemande;
+  const champs = Object.keys(changement) as (keyof Modifiable)[];
+  const dernieres = demandes.get(anecdote) ?? {};
+  demandes.set(anecdote, dernieres);
+  const avant: Partial<Modifiable> = {};
+  for (const champ of champs) {
+    Object.assign(avant, { [champ]: anecdote[champ] });
+    dernieres[champ] = numero;
+  }
   Object.assign(anecdote, changement);
   remplirCarte(carte, anecdote);
   // On relit la ligne : la base y a noté qui l'a modifiée.
@@ -292,13 +313,21 @@ async function modifier(
     .eq("id", anecdote.id)
     .select(COLONNES)
     .single();
+  /** Champs qu'une demande plus récente a changés depuis : on n'y touche pas. */
+  const depasses = new Set(
+    (Object.keys(dernieres) as (keyof Modifiable)[]).filter((c) => (dernieres[c] ?? 0) > numero),
+  );
   if (error || !data) {
-    Object.assign(anecdote, avant);
+    for (const champ of champs) {
+      if (!depasses.has(champ)) Object.assign(anecdote, { [champ]: avant[champ] });
+    }
     remplirCarte(carte, anecdote);
     signaler(erreur, "La modification n'est pas passée. Réessaie.");
     return;
   }
-  Object.assign(anecdote, data);
+  const recue = { ...(data as Anecdote) } as Partial<Anecdote>;
+  for (const champ of depasses) delete recue[champ];
+  Object.assign(anecdote, recue);
   remplirCarte(carte, anecdote);
   signaler(erreur, "");
   if ("statut" in changement || "favori" in changement) void chargerStatistiques();
@@ -344,6 +373,17 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
   date.dateTime = anecdote.cree_le;
   date.textContent = ilYA(anecdote.cree_le);
   date.title = formatDate.format(new Date(anecdote.cree_le));
+  const duree = longueur(anecdote.texte);
+  if (duree) q(".carte-longueur").textContent = ` · ${duree}`;
+
+  const choix = q<HTMLInputElement>(".carte-choix");
+  choix.ariaLabel = `Sélectionner : ${titreTheme(anecdote.theme)}, ${date.textContent}`;
+  choix.checked = selection.has(anecdote.id);
+  choix.addEventListener("change", () => {
+    if (choix.checked) selection.set(anecdote.id, anecdote);
+    else selection.delete(anecdote.id);
+    afficherSelection();
+  });
   // Toujours en texte, jamais en HTML : une anecdote ne peut pas glisser de code dans la page.
   const texte = q(".carte-texte");
   texte.textContent = anecdote.texte;
@@ -404,6 +444,8 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
         }
         carte.remove();
         chargees -= 1;
+        selection.delete(anecdote.id);
+        afficherSelection();
         void chargerStatistiques();
       },
       { once: true },
@@ -416,6 +458,10 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
 
 /** Montre « Lire la suite » seulement sous les textes vraiment coupés. */
 function marquerTextesCoupes(): void {
+  if (textesEntiers.checked) {
+    for (const suite of liste.querySelectorAll<HTMLElement>(".carte-suite")) suite.hidden = true;
+    return;
+  }
   for (const carte of liste.querySelectorAll<HTMLElement>(".carte:not([data-deplie])")) {
     const texte = carte.querySelector<HTMLElement>(".carte-texte");
     const suite = carte.querySelector<HTMLButtonElement>(".carte-suite");
@@ -423,6 +469,52 @@ function marquerTextesCoupes(): void {
   }
 }
 addEventListener("resize", marquerTextesCoupes);
+// La police de lecture arrive après le premier affichage et change la hauteur des textes.
+void document.fonts.ready.then(marquerTextesCoupes);
+
+// « Textes en entier » : plus aucune coupure, choix gardé d'une visite à l'autre.
+const CLE_TEXTES_ENTIERS = "coulisses:textes-entiers";
+textesEntiers.checked = localStorage.getItem(CLE_TEXTES_ENTIERS) === "oui";
+function appliquerTextesEntiers(): void {
+  liste.toggleAttribute("data-entier", textesEntiers.checked);
+  if (textesEntiers.checked) localStorage.setItem(CLE_TEXTES_ENTIERS, "oui");
+  else localStorage.removeItem(CLE_TEXTES_ENTIERS);
+  marquerTextesCoupes();
+}
+textesEntiers.addEventListener("change", appliquerTextesEntiers);
+appliquerTextesEntiers();
+
+// ---------- Sélection à la main ----------
+
+/** Les anecdotes cochées, gardées même quand les filtres changent. */
+const selection = new Map<string, Anecdote>();
+
+function afficherSelection(): void {
+  const nombre = selection.size;
+  barreSelection.hidden = nombre === 0;
+  trouver("selection-nombre").textContent = `${nombre} sélectionnée${nombre > 1 ? "s" : ""}`;
+  for (const choix of liste.querySelectorAll<HTMLInputElement>(".carte-choix")) {
+    const id = choix.closest<HTMLElement>(".carte")?.dataset.id ?? "";
+    choix.checked = selection.has(id);
+  }
+}
+
+toutChoisir.addEventListener("click", () => {
+  for (const choix of liste.querySelectorAll<HTMLInputElement>(".carte-choix:not(:checked)")) {
+    choix.checked = true;
+    choix.dispatchEvent(new Event("change"));
+  }
+});
+
+trouver("selection-vider").addEventListener("click", () => {
+  selection.clear();
+  afficherSelection();
+});
+
+/** Dans l'ordre des dates, plus récentes d'abord, quel que soit l'ordre des clics. */
+function anecdotesChoisies(): Anecdote[] {
+  return [...selection.values()].sort((a, b) => b.cree_le.localeCompare(a.cree_le));
+}
 
 async function charger(suite = false): Promise<void> {
   const numero = ++generation;
@@ -450,6 +542,7 @@ async function charger(suite = false): Promise<void> {
       : `${total.toLocaleString("fr-FR")} anecdote${total > 1 ? "s" : ""}`;
   vide.hidden = total !== 0;
   plus.hidden = chargees >= total;
+  toutChoisir.hidden = total === 0;
   marquerTextesCoupes();
 }
 
@@ -496,6 +589,21 @@ for (const [id, format] of [
   });
 }
 
+trouver("selection-csv").addEventListener("click", () => {
+  telecharger(
+    enCsv(anecdotesChoisies()),
+    "text/csv;charset=utf-8",
+    nomDeFichier("csv", new Date(), true),
+  );
+});
+trouver("selection-json").addEventListener("click", () => {
+  telecharger(
+    enJson(anecdotesChoisies()),
+    "application/json",
+    nomDeFichier("json", new Date(), true),
+  );
+});
+
 // ---------- Démarrage ----------
 
 let ouvert = false;
@@ -526,6 +634,8 @@ supabase.auth.onAuthStateChange((evenement, session) => {
     if (!session?.user.email) {
       ouvert = false;
       liste.replaceChildren();
+      selection.clear();
+      afficherSelection();
       formCode.hidden = true;
       formEmail.hidden = false;
       montrer("connexion");

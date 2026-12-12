@@ -58,6 +58,11 @@ export function enJson(anecdotes: Anecdote[]): string {
   );
 }
 
-export function nomDeFichier(extension: "csv" | "json", maintenant = new Date()): string {
-  return `anecdotes-entre-meufs-${dateLisible(maintenant.toISOString()).slice(0, 10)}.${extension}`;
+export function nomDeFichier(
+  extension: "csv" | "json",
+  maintenant = new Date(),
+  selection = false,
+): string {
+  const jour = dateLisible(maintenant.toISOString()).slice(0, 10);
+  return `anecdotes-entre-meufs-${jour}${selection ? "-selection" : ""}.${extension}`;
 }
