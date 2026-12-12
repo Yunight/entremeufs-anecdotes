@@ -27,8 +27,8 @@ e2e/            tests dans de vrais navigateurs
    (Ou, avec la CLI : `supabase link` puis `supabase db push`.)
 3. **Authentication → Sign In / Providers** : laisser « Email » actif, **désactiver « Allow new
    users to sign up »**. Personne ne peut alors se créer un compte tout seul.
-4. **Authentication → URL Configuration** : *Site URL* = `https://<ton-site>.vercel.app/coulisses/`,
-   et ajouter la même adresse dans *Redirect URLs*. C'est là que ramène le lien de l'e-mail de
+4. **Authentication → URL Configuration** : _Site URL_ = `https://<ton-site>.vercel.app/coulisses/`,
+   et ajouter la même adresse dans _Redirect URLs_. C'est là que ramène le lien de l'e-mail de
    connexion : il suffit de cliquer dessus.
    Facultatif, avec un SMTP à soi (Resend, Brevo…) : **Authentication → Emails → Magic Link** permet
    alors d'ajouter aussi un code à 6 chiffres, pratique pour ouvrir le mail sur un autre appareil :

@@ -309,6 +309,7 @@ function remplirCarte(carte: HTMLElement, anecdote: Anecdote): void {
   const favori = carte.querySelector<HTMLButtonElement>(".carte-favori");
   if (favori) {
     favori.ariaPressed = String(anecdote.favori);
+    favori.textContent = anecdote.favori ? "★" : "☆";
     favori.ariaLabel = anecdote.favori ? "Retirer des favorites" : "Mettre en favorite";
     favori.title = favori.ariaLabel;
   }
@@ -362,7 +363,7 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
     const bouton = Object.assign(document.createElement("button"), {
       type: "button",
       value: statut,
-      className: "btn btn-xs join-item",
+      className: "btn btn-sm",
       textContent: NOMS_STATUTS[statut],
     });
     bouton.addEventListener("click", () => {

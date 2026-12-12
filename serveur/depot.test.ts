@@ -153,3 +153,16 @@ test("les réglages se lisent dans l'environnement, sans la barre finale", () =>
     }),
   ).toEqual({ supabase: "https://p.supabase.co", cle: "k", sel: "s" });
 });
+
+test("la clé publiable mise à la place de la secrète est refusée, avec un message clair", () => {
+  const erreur = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(
+    reglagesDepuis({
+      SUPABASE_URL: "https://p.supabase.co",
+      SUPABASE_SECRET_KEY: "sb_publishable_abc",
+      EMPREINTE_SEL: "s",
+    }),
+  ).toBeUndefined();
+  expect(erreur).toHaveBeenCalledWith(expect.stringContaining("clé publiable"));
+  erreur.mockRestore();
+});

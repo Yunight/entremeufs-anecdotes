@@ -31,6 +31,11 @@ export const MESSAGES = {
 export function reglagesDepuis(env: Record<string, string | undefined>): Reglages | undefined {
   const { SUPABASE_URL, SUPABASE_SECRET_KEY, EMPREINTE_SEL } = env;
   if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !EMPREINTE_SEL) return undefined;
+  // Erreur facile : la clé publiable n'a pas le droit de déposer, Supabase répondrait 401.
+  if (SUPABASE_SECRET_KEY.startsWith("sb_publishable_")) {
+    console.error("SUPABASE_SECRET_KEY contient la clé publiable : il faut la clé sb_secret_…");
+    return undefined;
+  }
   return {
     supabase: SUPABASE_URL.replace(/\/+$/, ""),
     cle: SUPABASE_SECRET_KEY,

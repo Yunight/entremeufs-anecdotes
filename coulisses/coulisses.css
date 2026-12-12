@@ -1,10 +1,25 @@
+@import "@fontsource-variable/inter";
 @import "../src/theme.css";
 
 @source "./";
 
+@theme {
+  /* Pour lire longtemps : l'italique de l'affiche reste aux titres, le texte passe en Inter. */
+  --font-lecture: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Une couleur par statut, reprise par la bordure de la carte et le bouton choisi. */
+:root {
+  --statut-nouvelle: #ff66c4;
+  --statut-retenue: #141114;
+  --statut-lue: #8a5cf6;
+  --statut-ecartee: #8c8089;
+  --favori: #c2007a;
+}
+
 /* Les coulisses : même affiche que la page publique, en version bureau de rédaction. */
 body {
-  @apply min-h-dvh bg-base-100 text-base-content;
+  @apply min-h-dvh bg-base-100 font-lecture text-base-content antialiased;
 }
 
 h1,
@@ -90,7 +105,7 @@ main {
 }
 
 .filtres {
-  @apply mt-6 flex flex-col gap-3;
+  @apply mt-6 flex flex-col gap-3 rounded-box border-2 border-neutral bg-secondary p-3 sm:p-4;
 }
 
 /* Au téléphone, les thèmes défilent sur une ligne au lieu de prendre tout l'écran. */
@@ -166,27 +181,36 @@ main {
 }
 
 .liste {
-  @apply mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2;
+  @apply mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2;
 
   &[aria-busy="true"] {
     @apply opacity-50;
   }
 }
 
+/* Toutes les cartes en blanc pour bien lire ; le statut se voit à la bande de couleur à gauche. */
 .carte {
-  @apply flex min-w-0 flex-col gap-3 rounded-box border-2 border-neutral bg-secondary p-4 shadow-[0.25rem_0.25rem_0_#141114];
+  --couleur: var(--statut-nouvelle);
+  @apply flex min-w-0 flex-col gap-4 rounded-box border-2 border-l-[0.6rem] border-neutral bg-secondary p-4 shadow-[0.25rem_0.25rem_0_#141114] sm:p-5;
+  border-left-color: var(--couleur);
 
   &[data-statut="retenue"] {
-    @apply bg-base-200;
+    --couleur: var(--statut-retenue);
   }
 
   &[data-statut="lue"] {
-    @apply bg-primary;
+    --couleur: var(--statut-lue);
   }
 
-  /* Écartée : en pointillés, pour qu'elle se voie moins sans devenir illisible. */
+  /* Écartée : en retrait, pour qu'elle se voie moins sans devenir illisible. */
   &[data-statut="ecartee"] {
+    --couleur: var(--statut-ecartee);
     @apply border-dashed bg-base-100 shadow-none;
+    border-left-style: solid;
+
+    .carte-texte {
+      @apply text-base-content/75;
+    }
   }
 }
 
@@ -199,27 +223,28 @@ main {
 }
 
 .carte-dessin {
-  @apply size-12 shrink-0 object-contain;
+  @apply size-14 shrink-0 rounded-lg bg-base-100 object-contain p-1;
 }
 
 .carte-theme {
-  @apply text-lg leading-tight;
+  @apply text-xl leading-tight tracking-wide;
 }
 
 .carte-date {
-  @apply text-sm italic;
+  @apply text-sm text-base-content/80;
 }
 
 .carte-favori {
-  @apply text-2xl text-base-content/30;
+  @apply -mt-1 -mr-1 text-3xl leading-none text-base-content hover:bg-base-200;
 
   &[aria-pressed="true"] {
-    @apply text-base-content;
+    @apply bg-transparent;
+    color: var(--favori);
   }
 }
 
 .carte-texte {
-  @apply line-clamp-6 font-voix text-lg leading-snug whitespace-pre-line wrap-anywhere;
+  @apply line-clamp-6 text-[1.0625rem] leading-relaxed whitespace-pre-line wrap-anywhere text-pretty;
 
   .carte[data-deplie] & {
     @apply line-clamp-none;
@@ -227,35 +252,56 @@ main {
 }
 
 .carte-suite {
-  @apply -mt-2 self-start;
+  @apply -mt-2 self-start px-0 underline underline-offset-4;
 }
 
 .carte-statuts {
-  @apply flex-wrap;
+  @apply grid w-full grid-cols-2 gap-1.5 sm:grid-cols-4;
 
   .btn {
-    @apply border-neutral;
+    @apply h-9 border-neutral px-2 font-medium whitespace-nowrap;
   }
 
   [aria-pressed="true"] {
-    @apply bg-neutral text-neutral-content;
+    @apply text-white;
+    background-color: var(--couleur);
+
+    &::before {
+      content: "✓ ";
+    }
+  }
+
+  .carte[data-statut="nouvelle"] & [aria-pressed="true"] {
+    @apply text-neutral;
   }
 }
 
 .carte-note {
-  @apply flex flex-col gap-1 text-sm;
+  @apply flex flex-col gap-1.5;
+
+  > span {
+    @apply text-xs font-semibold tracking-wider text-base-content/80 uppercase;
+  }
 
   textarea {
     field-sizing: content;
-    @apply min-h-0 border-neutral/40 bg-base-100;
+    @apply min-h-11 border-neutral/50 bg-base-100 text-base leading-snug;
   }
 }
 
 .carte-pied {
-  @apply flex flex-wrap items-center gap-1 text-xs;
+  @apply -mx-1 flex flex-wrap items-center gap-1 border-t-2 border-base-200 pt-3 text-sm;
+
+  .btn {
+    @apply font-medium;
+  }
 
   .carte-modif {
-    @apply mr-auto italic;
+    @apply mr-auto px-1 text-base-content/80;
+  }
+
+  .carte-supprimer {
+    @apply text-error;
   }
 }
 

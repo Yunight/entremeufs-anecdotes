@@ -163,17 +163,22 @@
           <button class="carte-favori btn btn-ghost btn-square" type="button">★</button>
         </header>
         <p class="carte-texte"></p>
-        <button class="carte-suite btn btn-xs btn-ghost" type="button" hidden>Lire la suite</button>
-        <div class="carte-statuts join" role="group"></div>
+        <button class="carte-suite btn btn-sm btn-ghost" type="button" hidden>Lire la suite</button>
+        <div class="carte-statuts" role="group"></div>
         <label class="carte-note">
           <span>Note de l'équipe</span>
-          <textarea class="textarea w-full" rows="1" maxlength="2000"></textarea>
+          <textarea
+            class="textarea w-full"
+            rows="1"
+            maxlength="2000"
+            placeholder="Ajouter une note…"
+          ></textarea>
         </label>
         <footer class="carte-pied">
           <span class="carte-modif"></span>
-          <button class="carte-envoi btn btn-xs btn-ghost" type="button">Même envoi</button>
-          <button class="carte-copier btn btn-xs btn-ghost" type="button">Copier</button>
-          <button class="carte-supprimer btn btn-xs btn-ghost" type="button">Supprimer</button>
+          <button class="carte-envoi btn btn-sm btn-ghost" type="button">Même envoi</button>
+          <button class="carte-copier btn btn-sm btn-ghost" type="button">Copier</button>
+          <button class="carte-supprimer btn btn-sm btn-ghost" type="button">Supprimer</button>
         </footer>
       </li>
     </template>
