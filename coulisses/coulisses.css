@@ -60,7 +60,7 @@ h2 {
   }
 }
 
-/* Menu du compte (dropdown de daisyUI) : son nom, puis Mon profil et Sortir. */
+/* Menu du compte (dropdown de daisyUI) : son nom, puis Mon profil et Déconnexion. */
 .compte-menu {
   summary {
     @apply max-w-36 sm:max-w-56;

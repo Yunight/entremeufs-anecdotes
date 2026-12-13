@@ -82,7 +82,7 @@ function montrer(ecran: Ecran, nom?: string): void {
   else for (const page of [tableau, pageEquipe, pageProfil]) page.hidden = true;
   compte.hidden = !nom;
   trouver("compte-nom").textContent = nom ?? "";
-  // Pour qui n'est pas de l'équipe, pas de profil à ouvrir : seulement « Sortir ».
+  // Pour qui n'est pas de l'équipe, pas de profil à ouvrir : seulement « Déconnexion ».
   trouver("lien-profil").hidden = ecran !== "coulisses";
   menuCompte.open = false;
 }

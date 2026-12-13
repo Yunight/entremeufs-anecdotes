@@ -13,7 +13,7 @@ async function entrer(page: Page, email = EQUIPE) {
   await page.goto(`/coulisses/${retourDuLien(email)}`);
 }
 
-/** Ouvre le menu du compte (en haut à droite) : Mon profil, Sortir. */
+/** Ouvre le menu du compte (en haut à droite) : Mon profil, Déconnexion. */
 async function ouvrirCompte(page: Page) {
   await page.locator("#menu-compte summary").click();
 }
@@ -70,7 +70,7 @@ test("connexion par lien magique : la porte, l'e-mail, puis le tableau", async (
   await autre.reload();
   await expect(autre.locator("#compte-resultats")).toHaveText("4 anecdotes");
   await ouvrirCompte(autre);
-  await autre.getByRole("button", { name: "Sortir" }).click();
+  await autre.getByRole("button", { name: "Déconnexion" }).click();
   await expect(autre.getByRole("heading", { name: "Réservé à l'équipe" })).toBeVisible();
 });
 
@@ -638,6 +638,6 @@ test("temps réel : la sortie coupe l'abonnement", async ({ page, context }) => 
   await entrer(page);
   await expect.poll(() => supabase.direct.abonnees()).toBe(1);
   await ouvrirCompte(page);
-  await page.getByRole("button", { name: "Sortir" }).click();
+  await page.getByRole("button", { name: "Déconnexion" }).click();
   await expect.poll(() => supabase.direct.abonnees()).toBe(0);
 });
