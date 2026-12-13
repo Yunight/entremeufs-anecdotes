@@ -29,47 +29,49 @@ h2 {
 
 .bandeau {
   /* Collé en haut seulement sur grand écran : sur téléphone, il laisse la place à la lecture. */
-  @apply top-0 z-10 flex flex-wrap items-center sm:sticky justify-between gap-4 border-b-4 border-neutral bg-primary px-4 py-2 sm:px-8;
+  @apply top-0 z-10 min-h-0 gap-2 border-b-4 border-neutral bg-primary px-3 py-2 sm:sticky sm:px-8;
 }
 
 .bandeau-titre {
   @apply flex items-center gap-3;
 
   img {
-    @apply h-10 w-auto sm:h-12;
+    @apply h-9 w-auto sm:h-12;
   }
 
+  /* Sur téléphone, le logo suffit : la place va aux onglets. */
   span {
-    @apply font-voix text-xl italic sm:text-2xl;
+    @apply hidden font-voix text-2xl italic md:inline;
   }
 }
 
-/* Menu du haut : Anecdotes, Équipe. La page ouverte est soulignée. */
+/* Onglets Anecdotes, Équipe (tabs de daisyUI) : la page ouverte est en noir. */
 .menu-haut {
-  @apply order-last flex w-full gap-1 sm:order-none sm:mr-auto sm:w-auto;
+  @apply bg-transparent p-0;
 
-  a {
-    @apply rounded-field px-3 py-1.5 font-titre text-lg uppercase hover:bg-neutral/10;
+  .tab {
+    @apply h-9 px-2.5 font-titre text-base text-base-content uppercase sm:px-4 sm:text-lg;
+    /* daisyUI pâlit les onglets inactifs : trop peu de contraste ici. */
+    opacity: 1;
   }
 
-  a[aria-current="page"] {
-    @apply bg-neutral text-neutral-content;
+  .tab[aria-current="page"] {
+    @apply rounded-field bg-neutral text-neutral-content;
   }
 }
 
-.bandeau-compte {
-  @apply flex min-w-0 items-center gap-3 text-sm;
-}
-
-.compte-nom {
-  @apply max-w-48 truncate font-semibold;
-
-  &[href] {
-    @apply underline decoration-2 underline-offset-4 hover:decoration-neutral;
+/* Menu du compte (dropdown de daisyUI) : son nom, puis Mon profil et Sortir. */
+.compte-menu {
+  summary {
+    @apply max-w-36 sm:max-w-56;
   }
 
-  &[aria-current="page"] {
-    @apply decoration-neutral;
+  .compte-nom {
+    @apply truncate;
+  }
+
+  .dropdown-content {
+    @apply z-20 mt-2 w-44 rounded-box border-2 border-neutral bg-base-100 p-1 shadow-[0.25rem_0.25rem_0_#141114];
   }
 }
 
@@ -195,22 +197,23 @@ main {
   @apply mt-6 flex flex-col gap-3 rounded-box border-2 border-neutral bg-secondary p-3 sm:p-4;
 }
 
-/* Au téléphone, les thèmes défilent sur une ligne au lieu de prendre tout l'écran. */
+/* Tous les thèmes visibles d'un coup d'œil, sans défilement de côté : deux colonnes au
+   téléphone (les noms sont longs, ils passent sur deux lignes), puis des puces à la suite. */
 .filtres-themes {
-  @apply -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0;
+  @apply grid min-w-0 grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-2;
 }
 
-/* `relative` : sans lui, les cases cachées (`sr-only`, en position absolue) sortent de la ligne qui
-   défile et élargissent toute la page au téléphone. */
+/* `relative` : sans lui, les cases cachées (`sr-only`, en position absolue) peuvent élargir
+   toute la page au téléphone. `max-w-full` : un nom très long ne dépasse jamais de l'écran. */
 .puce {
-  @apply relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 border-neutral bg-secondary py-0.5 pr-3 pl-1 text-sm select-none;
+  @apply relative flex max-w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-box border-2 border-neutral bg-secondary py-0.5 pr-2 pl-1 text-xs leading-tight select-none sm:rounded-full sm:pr-3 sm:text-sm;
 
   input {
     @apply sr-only;
   }
 
   img {
-    @apply size-7 object-contain;
+    @apply size-7 shrink-0 object-contain;
   }
 
   &:has(:checked) {
@@ -223,7 +226,7 @@ main {
 }
 
 .puce-nombre {
-  @apply text-xs opacity-70 tabular-nums;
+  @apply ml-auto pl-0.5 text-xs opacity-70 tabular-nums;
 }
 
 .filtres-ligne {

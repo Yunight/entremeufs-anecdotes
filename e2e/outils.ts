@@ -99,9 +99,8 @@ export async function debordements(page: Page): Promise<string[]> {
       fautifs.push(`page : ${document.documentElement.scrollWidth}px pour ${largeur}px d'écran`);
     }
     for (const el of document.body.querySelectorAll<HTMLElement>("*")) {
-      // Coupés exprès : le panneau rose rogne ses stickers, le piège à robots est hors écran, les
-      // thèmes des coulisses défilent sur une ligne au téléphone.
-      if (el.closest(".affiche, .piege, .pluie, dialog:not([open]), #themes")) continue;
+      // Coupés exprès : le panneau rose rogne ses stickers, le piège à robots est hors écran.
+      if (el.closest(".affiche, .piege, .pluie, dialog:not([open])")) continue;
       const { left, right, width, height } = el.getBoundingClientRect();
       if (!width || !height) continue;
       if (right > largeur + 1 || left < -1) {

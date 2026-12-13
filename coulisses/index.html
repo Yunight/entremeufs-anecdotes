@@ -9,24 +9,31 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
   </head>
   <body>
-    <header class="bandeau">
-      <a href="./" class="bandeau-titre">
-        <img src="/src/logo.webp" width="1078" height="665" alt="Entre Meufs" />
-        <span>Les coulisses</span>
-      </a>
-      <nav id="menu" class="menu-haut" aria-label="Coulisses" hidden>
-        <a href="#anecdotes" data-page="anecdotes">Anecdotes</a>
-        <a href="#equipe" data-page="equipe">Équipe</a>
+    <!-- Une seule ligne, même sur téléphone : logo, onglets, menu du compte. -->
+    <header class="bandeau navbar">
+      <div class="navbar-start">
+        <a href="./" class="bandeau-titre">
+          <img src="/src/logo.webp" width="1078" height="665" alt="Entre Meufs" />
+          <span>Les coulisses</span>
+        </a>
+      </div>
+      <nav id="menu" class="navbar-center tabs tabs-box menu-haut" aria-label="Coulisses" hidden>
+        <a class="tab" href="#anecdotes" data-page="anecdotes">Anecdotes</a>
+        <a class="tab" href="#equipe" data-page="equipe">Équipe</a>
       </nav>
-      <div id="compte" class="bandeau-compte" hidden>
-        <a
-          id="compte-nom"
-          class="compte-nom"
-          href="#profil"
-          data-page="profil"
-          title="Mon profil"
-        ></a>
-        <button id="deconnexion" class="btn btn-sm btn-neutral" type="button">Sortir</button>
+      <div id="compte" class="navbar-end" hidden>
+        <details id="menu-compte" class="dropdown dropdown-end compte-menu">
+          <summary class="btn btn-sm btn-neutral">
+            <span class="sr-only">Mon compte :</span>
+            <span id="compte-nom" class="compte-nom"></span>
+          </summary>
+          <ul class="menu dropdown-content">
+            <li id="lien-profil">
+              <a href="#profil" data-page="profil">Mon profil</a>
+            </li>
+            <li><button id="deconnexion" type="button">Sortir</button></li>
+          </ul>
+        </details>
       </div>
     </header>
 

@@ -61,6 +61,16 @@ type Ecran = "chargement" | "connexion" | "refus" | "coulisses";
 const menu = trouver("menu");
 const pageEquipe = trouver("page-equipe");
 const pageProfil = trouver("page-profil");
+const menuCompte = trouver<HTMLDetailsElement>("menu-compte");
+// Le menu du compte se ferme d'un clic ailleurs ou avec Échap, comme un vrai menu.
+document.addEventListener("click", (evenement) => {
+  if (menuCompte.open && !menuCompte.contains(evenement.target as Node)) menuCompte.open = false;
+});
+document.addEventListener("keydown", (evenement) => {
+  if (evenement.key !== "Escape" || !menuCompte.open) return;
+  menuCompte.open = false;
+  menuCompte.querySelector("summary")?.focus();
+});
 
 /** `nom` : ce qui s'affiche en haut à droite (le nom d'affichage, ou l'adresse si refusée). */
 function montrer(ecran: Ecran, nom?: string): void {
@@ -71,11 +81,10 @@ function montrer(ecran: Ecran, nom?: string): void {
   if (ecran === "coulisses") afficherPage();
   else for (const page of [tableau, pageEquipe, pageProfil]) page.hidden = true;
   compte.hidden = !nom;
-  const lien = trouver<HTMLAnchorElement>("compte-nom");
-  lien.textContent = nom ?? "";
-  // Pour qui n'est pas de l'équipe, pas de profil à ouvrir.
-  if (ecran === "coulisses") lien.href = "#profil";
-  else lien.removeAttribute("href");
+  trouver("compte-nom").textContent = nom ?? "";
+  // Pour qui n'est pas de l'équipe, pas de profil à ouvrir : seulement « Sortir ».
+  trouver("lien-profil").hidden = ecran !== "coulisses";
+  menuCompte.open = false;
 }
 
 // ---------- Pages : Anecdotes, Équipe, Mon profil (selon l'ancre de l'adresse) ----------
@@ -107,6 +116,7 @@ function afficherPage(): void {
     if (lien.dataset.page === page) lien.ariaCurrent = "page";
     else lien.ariaCurrent = null;
   }
+  menuCompte.open = false;
   if (page === "equipe") void equipe.afficherEquipe();
   if (page === "profil") equipe.afficherProfil();
 }

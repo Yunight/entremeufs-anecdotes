@@ -19,6 +19,11 @@ async function entrer(page: Page, email = EQUIPE) {
   await page.getByRole("button", { name: "Entrer" }).click();
 }
 
+/** Ouvre le menu du compte (en haut à droite) : Mon profil, Sortir. */
+async function ouvrirCompte(page: Page) {
+  await page.locator("#menu-compte summary").click();
+}
+
 const carte = (page: Page, texte: string) => page.locator(".carte", { hasText: texte });
 
 const QUELQUES: Ligne[] = [
@@ -48,12 +53,13 @@ test("connexion par code : la porte, puis le tableau", async ({ page, context })
   await page.getByLabel("Code reçu par e-mail").fill(CODE);
   await page.getByRole("button", { name: "Entrer" }).click();
   await expect(page.locator("#compte-resultats")).toHaveText("4 anecdotes");
-  await expect(page.getByRole("link", { name: "animatrice" })).toBeVisible();
+  await expect(page.locator("#compte-nom")).toHaveText("animatrice");
   await expect(page.locator(".chiffre").first()).toContainText("4");
 
   // La session tient au rechargement, la sortie ramène à la porte.
   await page.reload();
   await expect(page.locator("#compte-resultats")).toHaveText("4 anecdotes");
+  await ouvrirCompte(page);
   await page.getByRole("button", { name: "Sortir" }).click();
   await expect(page.getByRole("heading", { name: "Réservé à l'équipe" })).toBeVisible();
 });
@@ -447,7 +453,9 @@ test("le menu du haut mène aux anecdotes et à l'équipe, le nom au profil", as
   await page.goto("/coulisses/?statut=lue#equipe");
   await expect(page.getByRole("heading", { name: "L'équipe" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Animatrice" }).click();
+  await ouvrirCompte(page);
+  await page.getByRole("link", { name: "Mon profil" }).click();
+  await expect(page.locator("#menu-compte")).not.toHaveAttribute("open");
   await expect(page.getByRole("heading", { name: "Mon profil" })).toBeVisible();
   await expect(page.getByText("Ton rôle : Admin")).toBeVisible();
   await attendreRienQuiDeborde(page);
@@ -526,7 +534,8 @@ test("un éditeur voit l'équipe mais ne la gère pas", async ({ page, context }
 test("chacun change son nom d'affichage et son adresse", async ({ page, context }) => {
   const supabase = await fauxSupabase(context, QUELQUES, EQUIPE_DE_DEUX);
   await entrer(page, EDITRICE);
-  await page.getByRole("link", { name: "Zoé" }).click();
+  await ouvrirCompte(page);
+  await page.getByRole("link", { name: "Mon profil" }).click();
   await expect(page.getByText("Ton rôle : Éditeur")).toBeVisible();
 
   const nom = page.locator("#form-nom");
