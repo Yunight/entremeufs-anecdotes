@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, loadEnv, type Plugin } from "vite-plus";
 import { deposer, reglagesDepuis } from "./serveur/depot.ts";
+import { gererEquipe } from "./serveur/equipe.ts";
 import { stickersHtml, themesHtml } from "./src/rendu.ts";
 
 /** Écrit les thèmes dans la page à la construction : au chargement, rien n'apparaît après coup. */
@@ -33,7 +34,8 @@ const securite = (supabase: string): Plugin => ({
   transformIndexHtml: {
     order: "post",
     handler: (html, { path }) => {
-      const destinations = path.startsWith("/coulisses") ? supabase : "'self'";
+      // Les coulisses parlent à Supabase, et à notre API pour ajouter ou retirer un membre.
+      const destinations = path.startsWith("/coulisses") ? `'self' ${supabase}` : "'self'";
       const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => code);
       const attributs = [...html.matchAll(/\son[a-z]+="([^"]*)"/g)].map(([, code]) => code);
       const regles = [
@@ -66,18 +68,26 @@ const apiEnDeveloppement = (env: Record<string, string>): Plugin => ({
   name: "api-en-developppement",
   apply: "serve",
   configureServer(serveur) {
-    serveur.middlewares.use("/api/anecdotes", async (entree, sortie) => {
-      const morceaux: Buffer[] = [];
-      for await (const morceau of entree) morceaux.push(morceau as Buffer);
-      const requete = new Request(`http://${entree.headers.host}/api/anecdotes`, {
-        method: entree.method,
-        headers: entree.headers as Record<string, string>,
-        body: entree.method === "POST" ? Buffer.concat(morceaux) : undefined,
+    for (const [chemin, traiter] of [
+      ["/api/anecdotes", deposer],
+      ["/api/equipe", gererEquipe],
+    ] as const) {
+      serveur.middlewares.use(chemin, async (entree, sortie) => {
+        const morceaux: Buffer[] = [];
+        for await (const morceau of entree) morceaux.push(morceau as Buffer);
+        const requete = new Request(
+          `http://${entree.headers.host}${entree.originalUrl ?? chemin}`,
+          {
+            method: entree.method,
+            headers: entree.headers as Record<string, string>,
+            body: entree.method === "POST" ? Buffer.concat(morceaux) : undefined,
+          },
+        );
+        const reponse = await traiter(requete, reglagesDepuis(env));
+        sortie.writeHead(reponse.status, Object.fromEntries(reponse.headers));
+        sortie.end(Buffer.from(await reponse.arrayBuffer()));
       });
-      const reponse = await deposer(requete, reglagesDepuis(env));
-      sortie.writeHead(reponse.status, Object.fromEntries(reponse.headers));
-      sortie.end(Buffer.from(await reponse.arrayBuffer()));
-    });
+    }
   },
 });
 

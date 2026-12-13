@@ -2,6 +2,7 @@
  * Faux projet Supabase pour tester les coulisses sans réseau : connexion par code, table des
  * anecdotes avec ses filtres, statistiques. Juste ce que la page demande, comme PostgREST le ferait.
  */
+import { createHash } from "node:crypto";
 import type { BrowserContext, Route } from "@playwright/test";
 import { SUPABASE_E2E } from "../playwright.config.ts";
 
@@ -27,6 +28,19 @@ const CORS = {
 };
 export const EQUIPE = "animatrice@exemple.fr";
 
+export type Membre = { user_id: string; email: string; nom: string; role: "admin" | "editeur" };
+
+/** Un identifiant de compte par adresse, toujours le même. */
+export function idDe(email: string): string {
+  const h = createHash("sha256").update(email).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** Un membre de l'équipe : admin par défaut, nommé d'après son adresse. */
+export function membre(email: string, champs: Partial<Membre> = {}): Membre {
+  return { user_id: idDe(email), email, nom: email.split("@")[0], role: "admin", ...champs };
+}
+
 function base64url(objet: object): string {
   return Buffer.from(JSON.stringify(objet)).toString("base64url");
 }
@@ -34,7 +48,7 @@ function base64url(objet: object): string {
 function session(email: string) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const user = {
-    id: "00000000-0000-4000-8000-000000000001",
+    id: idDe(email),
     aud: "authenticated",
     role: "authenticated",
     email,
@@ -123,12 +137,18 @@ export type FauxSupabase = {
   panneAuProchainChangement: boolean;
   /** Retarde la réponse de la prochaine modification (déjà enregistrée), en millisecondes. */
   lenteurAuProchainChangement: number;
+  /** Refuse le prochain changement de rôle avec ce code (règles de la base). */
+  refusAuProchainRole: "PT409" | undefined;
+  /** La table `equipe`. */
+  membres: Membre[];
+  /** Changements d'adresse demandés : nouvelle adresse et page où ramène le lien. */
+  changementsAdresse: { email: string; retour: string | null }[];
 };
 
 export async function fauxSupabase(
   context: BrowserContext,
   lignes: Ligne[] = [],
-  equipe = [EQUIPE],
+  equipe: (string | Membre)[] = [EQUIPE],
 ): Promise<FauxSupabase> {
   const etat: FauxSupabase = {
     // Copie : un test qui modifie une anecdote ne change pas celles des tests suivants.
@@ -138,7 +158,11 @@ export async function fauxSupabase(
     derniereLecture: undefined,
     panneAuProchainChangement: false,
     lenteurAuProchainChangement: 0,
+    refusAuProchainRole: undefined,
+    membres: equipe.map((m) => (typeof m === "string" ? membre(m) : { ...m })),
+    changementsAdresse: [],
   };
+  const membreDe = (email: string | undefined) => etat.membres.find((m) => m.email === email);
   let connectee: string | undefined;
 
   await context.route(`${SUPABASE_E2E}/**`, async (route: Route) => {
@@ -171,15 +195,64 @@ export async function fauxSupabase(
           .email;
       }
     }
+    if (chemin === "/auth/v1/user" && methode === "PUT") {
+      const { email } = requete.postDataJSON() as { email: string };
+      if (etat.membres.some((m) => m.email === email)) {
+        return route.fulfill({
+          status: 422,
+          json: { code: 422, error_code: "email_exists", msg: "Email address already registered" },
+        });
+      }
+      etat.changementsAdresse.push({ email, retour: url.searchParams.get("redirect_to") });
+      return route.fulfill({ json: session(connectee ?? "").user });
+    }
     if (chemin === "/auth/v1/user") return route.fulfill({ json: session(connectee ?? "").user });
     if (chemin === "/auth/v1/logout") {
       connectee = undefined;
       return route.fulfill({ status: 204 });
     }
 
-    const dansEquipe = !!connectee && equipe.includes(connectee);
+    const moi = membreDe(connectee);
+    const dansEquipe = !!moi;
     if (chemin === "/rest/v1/equipe") {
-      return route.fulfill({ json: dansEquipe ? [{ email: connectee }] : [] });
+      // Les règles de la base : l'équipe se voit ; on se modifie soi-même, l'admin modifie tout le monde.
+      let choisis = dansEquipe ? etat.membres : [];
+      for (const [colonne, filtre] of url.searchParams) {
+        if (colonne === "select" || colonne === "order") continue;
+        const [, valeur] = /^eq\.(.*)$/.exec(filtre) ?? [];
+        if (valeur === undefined) throw new Error(`Filtre non imité : ${colonne}=${filtre}`);
+        choisis = choisis.filter((m) => m[colonne as keyof Membre] === valeur);
+      }
+      const objet = requete.headers().accept?.includes("vnd.pgrst.object");
+      if (methode === "PATCH") {
+        const champs = requete.postDataJSON() as Partial<Membre>;
+        if (moi?.role !== "admin") choisis = choisis.filter((m) => m === moi);
+        if (champs.role && moi?.role !== "admin") {
+          return route.fulfill({ status: 403, json: { code: "PT403", message: "réservé" } });
+        }
+        if (champs.role && etat.refusAuProchainRole) {
+          const code = etat.refusAuProchainRole;
+          etat.refusAuProchainRole = undefined;
+          return route.fulfill({ status: 409, json: { code, message: "refusé" } });
+        }
+        const admins = etat.membres.filter((m) => m.role === "admin");
+        if (champs.role === "editeur" && admins.every((a) => choisis.includes(a))) {
+          return route.fulfill({ status: 409, json: { code: "PT409", message: "dernière admin" } });
+        }
+        for (const m of choisis) Object.assign(m, champs);
+      } else {
+        choisis = [...choisis].sort((a, b) => a.nom.localeCompare(b.nom));
+      }
+      if (objet) {
+        if (choisis.length !== 1) {
+          return route.fulfill({
+            status: 406,
+            json: { code: "PGRST116", message: "pas une ligne" },
+          });
+        }
+        return route.fulfill({ json: { ...choisis[0] }, headers: CORS });
+      }
+      return route.fulfill({ json: choisis.map((m) => ({ ...m })), headers: CORS });
     }
     if (chemin === "/rest/v1/rpc/statistiques") {
       const compte = new Map<string, { theme: string; statut: string; nombre: number }>();
@@ -214,7 +287,7 @@ export async function fauxSupabase(
           for (const l of choisies) {
             Object.assign(l, requete.postDataJSON(), {
               modifie_le: new Date().toISOString(),
-              modifie_par: connectee,
+              modifie_par: moi?.nom ?? connectee,
             });
           }
         }
@@ -248,6 +321,33 @@ export async function fauxSupabase(
       });
     }
     throw new Error(`Appel Supabase non imité : ${methode} ${chemin}`);
+  });
+
+  // Notre API de l'équipe (ajouter, retirer) : elle vérifie le jeton, comme la vraie.
+  await context.route("**/api/equipe**", async (route: Route) => {
+    const requete = route.request();
+    const jeton = requete.headers()["authorization"]?.split(" ")[1]?.split(".")[1];
+    const email = jeton
+      ? (JSON.parse(Buffer.from(jeton, "base64url").toString()) as { email: string }).email
+      : undefined;
+    if (membreDe(email)?.role !== "admin") {
+      return route.fulfill({ status: 403, json: { erreur: "Réservé aux admins." } });
+    }
+    if (requete.method() === "POST") {
+      const nouveau = requete.postDataJSON() as Omit<Membre, "user_id">;
+      if (membreDe(nouveau.email)) {
+        return route.fulfill({
+          status: 409,
+          json: { erreur: "Cette adresse est déjà dans l'équipe." },
+        });
+      }
+      const ajoute = membre(nouveau.email, nouveau);
+      etat.membres.push(ajoute);
+      return route.fulfill({ status: 201, json: { membre: ajoute } });
+    }
+    const id = new URL(requete.url()).searchParams.get("id");
+    etat.membres = etat.membres.filter((m) => m.user_id !== id);
+    return route.fulfill({ status: 204 });
   });
   return etat;
 }

@@ -28,7 +28,7 @@ h2 {
 }
 
 .bandeau {
-  @apply sticky top-0 z-10 flex items-center justify-between gap-4 border-b-4 border-neutral bg-primary px-4 py-2 sm:px-8;
+  @apply sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b-4 border-neutral bg-primary px-4 py-2 sm:px-8;
 }
 
 .bandeau-titre {
@@ -43,12 +43,98 @@ h2 {
   }
 }
 
+/* Menu du haut : Anecdotes, Équipe. La page ouverte est soulignée. */
+.menu-haut {
+  @apply order-last flex w-full gap-1 sm:order-none sm:mr-auto sm:w-auto;
+
+  a {
+    @apply rounded-field px-3 py-1.5 font-titre text-lg uppercase hover:bg-neutral/10;
+  }
+
+  a[aria-current="page"] {
+    @apply bg-neutral text-neutral-content;
+  }
+}
+
 .bandeau-compte {
   @apply flex min-w-0 items-center gap-3 text-sm;
+}
 
-  > span {
-    @apply hidden truncate sm:inline;
+.compte-nom {
+  @apply max-w-48 truncate font-semibold;
+
+  &[href] {
+    @apply underline decoration-2 underline-offset-4 hover:decoration-neutral;
   }
+
+  &[aria-current="page"] {
+    @apply decoration-neutral;
+  }
+}
+
+/* Pages Équipe et Mon profil. */
+.page {
+  @apply mx-auto flex max-w-3xl flex-col gap-5;
+
+  h1 {
+    @apply text-4xl;
+  }
+}
+
+.page-intro {
+  @apply text-base-content/80;
+}
+
+.panneau {
+  @apply flex flex-col items-start gap-3 rounded-box border-2 border-neutral bg-white p-4 shadow-[0.25rem_0.25rem_0_#141114];
+
+  h2 {
+    @apply text-2xl;
+  }
+
+  .champ {
+    @apply flex w-full flex-col gap-1 text-sm font-semibold;
+  }
+
+  .aide {
+    @apply text-sm text-base-content/70;
+  }
+
+  .etat:not(:empty) {
+    @apply text-sm font-semibold;
+  }
+}
+
+.panneau-champs {
+  @apply grid w-full gap-3 sm:grid-cols-3;
+}
+
+.membres {
+  @apply flex flex-col gap-2;
+}
+
+.membre {
+  @apply flex flex-wrap items-center gap-3 rounded-box border-2 border-neutral bg-white px-4 py-3;
+
+  .membre-identite {
+    @apply mr-auto flex min-w-0 flex-col;
+
+    span {
+      @apply truncate text-sm text-base-content/70;
+    }
+  }
+
+  .select {
+    @apply w-auto;
+  }
+}
+
+.membre-actions {
+  @apply flex items-center gap-1;
+}
+
+.membre-role-admin {
+  @apply badge-neutral;
 }
 
 main {

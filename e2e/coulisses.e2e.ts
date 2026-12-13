@@ -1,7 +1,15 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { attendreRienQuiDeborde, expect, test } from "./outils.ts";
-import { CODE, EQUIPE, fauxSupabase, type Ligne, ligne, retourDuLien } from "./faux-supabase.ts";
+import {
+  CODE,
+  EQUIPE,
+  fauxSupabase,
+  type Ligne,
+  ligne,
+  membre,
+  retourDuLien,
+} from "./faux-supabase.ts";
 
 async function entrer(page: Page, email = EQUIPE) {
   await page.goto("/coulisses/");
@@ -40,7 +48,7 @@ test("connexion par code : la porte, puis le tableau", async ({ page, context })
   await page.getByLabel("Code reçu par e-mail").fill(CODE);
   await page.getByRole("button", { name: "Entrer" }).click();
   await expect(page.locator("#compte-resultats")).toHaveText("4 anecdotes");
-  await expect(page.locator("#compte-email")).toHaveText(EQUIPE);
+  await expect(page.getByRole("link", { name: "animatrice" })).toBeVisible();
   await expect(page.locator(".chiffre").first()).toContainText("4");
 
   // La session tient au rechargement, la sortie ramène à la porte.
@@ -369,7 +377,7 @@ test("rien ne déborde, même avec un très long mot", async ({ page, context })
   await attendreRienQuiDeborde(page);
 });
 
-test("les coulisses ne parlent qu'à Supabase et ne sont pas indexées", async ({
+test("les coulisses ne parlent qu'à Supabase et à notre API, et ne sont pas indexées", async ({
   page,
   context,
 }) => {
@@ -378,6 +386,143 @@ test("les coulisses ne parlent qu'à Supabase et ne sont pas indexées", async (
   const csp = await page
     .locator('meta[http-equiv="Content-Security-Policy"]')
     .getAttribute("content");
-  expect(csp).toContain("connect-src https://e2e.supabase.co wss://e2e.supabase.co;");
+  expect(csp).toContain("connect-src 'self' https://e2e.supabase.co wss://e2e.supabase.co;");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+});
+
+// ---------- Équipe et profil ----------
+
+const EDITRICE = "editrice@exemple.fr";
+const EQUIPE_DE_DEUX = [
+  membre(EQUIPE, { nom: "Animatrice" }),
+  membre(EDITRICE, { nom: "Zoé", role: "editeur" as const }),
+];
+const menu = (page: Page) => page.getByRole("navigation", { name: "Coulisses" });
+
+test("le menu du haut mène aux anecdotes et à l'équipe, le nom au profil", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, QUELQUES, EQUIPE_DE_DEUX);
+  await entrer(page);
+  await expect(menu(page).getByRole("link", { name: "Anecdotes" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.locator("#compte-nom")).toHaveText("Animatrice");
+
+  await menu(page).getByRole("link", { name: "Équipe" }).click();
+  await expect(page.getByRole("heading", { name: "L'équipe" })).toBeVisible();
+  await expect(page.locator("#tableau")).toBeHidden();
+  await expect(page.locator(".membre")).toHaveText([/Animatrice \(toi\)/, /Zoé/]);
+  await attendreRienQuiDeborde(page);
+
+  // Les filtres changent l'adresse sans perdre la page.
+  await page.goto("/coulisses/?statut=lue#equipe");
+  await expect(page.getByRole("heading", { name: "L'équipe" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Animatrice" }).click();
+  await expect(page.getByRole("heading", { name: "Mon profil" })).toBeVisible();
+  await expect(page.getByText("Ton rôle : Admin")).toBeVisible();
+  await attendreRienQuiDeborde(page);
+
+  await menu(page).getByRole("link", { name: "Anecdotes" }).click();
+  await expect(page.locator("#compte-resultats")).toHaveText("1 anecdote");
+});
+
+test("une admin ajoute un membre, change son rôle, puis le retire", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, QUELQUES, EQUIPE_DE_DEUX);
+  await entrer(page);
+  await page.goto("/coulisses/#equipe");
+  const form = page.locator("#form-membre");
+
+  await form.getByLabel("Adresse e-mail").fill("nouvelle@exemple.fr");
+  await form.getByLabel("Nom d'affichage").fill("Lou");
+  await form.getByRole("button", { name: "Ajouter" }).click();
+  await expect(page.locator(".membre")).toHaveCount(3);
+  expect(supabase.membres.at(-1)).toMatchObject({
+    email: "nouvelle@exemple.fr",
+    nom: "Lou",
+    role: "editeur",
+  });
+  await expect(form.getByLabel("Adresse e-mail")).toHaveValue("");
+
+  // Déjà dans l'équipe : l'API le dit.
+  await form.getByLabel("Adresse e-mail").fill(EDITRICE);
+  await form.getByLabel("Nom d'affichage").fill("Encore Zoé");
+  await form.getByRole("button", { name: "Ajouter" }).click();
+  await expect(page.locator("#erreur-equipe")).toHaveText("Cette adresse est déjà dans l'équipe.");
+
+  await page.getByLabel("Rôle de Lou").selectOption("admin");
+  await expect.poll(() => supabase.membres.find((m) => m.nom === "Lou")?.role).toBe("admin");
+
+  await page.getByRole("button", { name: "Retirer Lou de l'équipe" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
+  await expect(page.locator(".membre")).toHaveCount(2);
+  expect(supabase.membres.map((m) => m.nom)).toEqual(["Animatrice", "Zoé"]);
+
+  // Pas de quoi se retirer ni se rétrograder soi-même.
+  await expect(page.getByLabel("Rôle de Animatrice")).toHaveCount(0);
+});
+
+test("la base refuse de rétrograder la dernière admin : le rôle revient", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, QUELQUES, [
+    ...EQUIPE_DE_DEUX,
+    membre("autre@exemple.fr", { nom: "Autre" }),
+  ]);
+  await entrer(page);
+  await page.goto("/coulisses/#equipe");
+  // Pendant ce temps, l'autre admin a été rétrogradée ailleurs : la base refuse.
+  supabase.refusAuProchainRole = "PT409";
+  await page.getByLabel("Rôle de Autre").selectOption("editeur");
+  await expect(page.locator("#erreur-equipe")).toHaveText(
+    "Il faut garder au moins une admin dans l'équipe.",
+  );
+  await expect(page.getByLabel("Rôle de Autre")).toHaveValue("admin");
+  expect(supabase.membres[2].role).toBe("admin");
+});
+
+test("un éditeur voit l'équipe mais ne la gère pas", async ({ page, context }) => {
+  await fauxSupabase(context, QUELQUES, EQUIPE_DE_DEUX);
+  await entrer(page, EDITRICE);
+  await expect(page.locator("#compte-nom")).toHaveText("Zoé");
+  await menu(page).getByRole("link", { name: "Équipe" }).click();
+  await expect(page.locator(".membre")).toHaveCount(2);
+  await expect(page.locator("#form-membre")).toBeHidden();
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Retirer/ })).toHaveCount(0);
+  await expect(page.locator("#equipe-intro")).toContainText("demande à une admin");
+});
+
+test("chacun change son nom d'affichage et son adresse", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, QUELQUES, EQUIPE_DE_DEUX);
+  await entrer(page, EDITRICE);
+  await page.getByRole("link", { name: "Zoé" }).click();
+  await expect(page.getByText("Ton rôle : Éditeur")).toBeVisible();
+
+  const nom = page.locator("#form-nom");
+  await nom.getByLabel("Nom d'affichage").fill("  Zoé B.  ");
+  await nom.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("#etat-nom")).toHaveText("C'est enregistré.");
+  await expect(page.locator("#compte-nom")).toHaveText("Zoé B.");
+  expect(supabase.membres[1].nom).toBe("Zoé B.");
+
+  const adresse = page.locator("#form-adresse");
+  await adresse.getByLabel("Adresse e-mail").fill(EQUIPE);
+  await adresse.getByRole("button", { name: "Changer d'adresse" }).click();
+  await expect(page.locator("#etat-adresse")).toHaveText(
+    "Cette adresse est déjà utilisée par un autre compte.",
+  );
+
+  await adresse.getByLabel("Adresse e-mail").fill("Zoe.B@Exemple.fr");
+  await adresse.getByRole("button", { name: "Changer d'adresse" }).click();
+  await expect(page.locator("#etat-adresse")).toContainText(
+    "clique sur le lien envoyé à zoe.b@exemple.fr",
+  );
+  expect(supabase.changementsAdresse).toEqual([
+    { email: "zoe.b@exemple.fr", retour: new URL("/coulisses/#profil", page.url()).href },
+  ]);
 });

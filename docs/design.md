@@ -32,7 +32,8 @@ Vercel Cron (chaque jour) ──▶ /api/reveil ──▶ une requête à la bas
 - Cette limite garde une empreinte de l'adresse IP (HMAC avec un sel, changée chaque jour), jamais
   l'adresse, dans une table sans lien avec les anecdotes, effacée au bout d'un jour.
 - La base elle-même refuse tout le reste (`supabase/migrations`) : seule l'équipe lit, personne ne
-  peut réécrire le texte ou la date d'une anecdote, ni ajouter quelqu'un à l'équipe depuis le site.
+  peut réécrire le texte ou la date d'une anecdote. Ajouter ou retirer un membre passe par
+  `/api/equipe`, qui vérifie que la demande vient d'une admin avant d'utiliser la clé secrète.
 
 ## Ce que fait la page
 
@@ -89,6 +90,12 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
   ou en JSON. Une cellule qui commence par `=`, `+`, `-` ou `@` est désamorcée, pour qu'une
   anecdote piégée ne devienne pas une formule Excel.
 - 50 anecdotes à la fois, « Voir plus » pour la suite.
+- Menu du haut : **Anecdotes**, **Équipe** ; en haut à droite, son nom d'affichage, qui ouvre
+  **Mon profil** (changer son nom, ou son adresse après confirmation par un lien).
+- Deux rôles. **Éditeur** : tout sur les anecdotes (lire, trier, annoter, exporter, supprimer).
+  **Admin** : en plus, ajouter un membre (adresse, nom d'affichage, rôle), changer un rôle,
+  retirer quelqu'un (son compte est supprimé, les anecdotes restent). La base garde toujours au
+  moins une admin, et un éditeur ne peut pas changer son propre rôle.
 
 ## Identité
 
@@ -131,6 +138,8 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
   équipe, clé secrète, adresse non confirmée, compte bloqué, jeton qui reprend l'e-mail d'une autre.
 - Faire partie de l'équipe = un compte Supabase à l'adresse confirmée, non bloqué, listé dans
   `equipe`. L'équipe ne peut changer que statut, favori et note ; jamais le texte ni la date.
+- Dans `equipe`, chacun ne change que son nom ; le rôle, seule une admin le change (règle de la
+  base, testée). L'adresse suit celle du compte Supabase.
 - Limites d'envoi : 5 par connexion en 10 minutes (en IPv6, par bloc /64) et 300 par heure en tout,
   pour qu'on ne puisse pas remplir la base. Les empreintes d'adresses s'effacent après un jour.
 - Fermé par défaut : une table ou fonction ajoutée plus tard dans `public` n'est pas ouverte à

@@ -40,11 +40,11 @@ e2e/            tests dans de vrais navigateurs
    ```
    Sans SMTP à soi, les modèles ne sont pas modifiables et Supabase n'envoie que quelques mails
    par heure : assez pour une petite équipe.
-5. Pour chaque personne de l'équipe :
+5. La première admin (les suivantes s'ajoutent depuis la page **Équipe** des coulisses) :
    - **Authentication → Users → Add user → Create new user** avec son adresse (sans mot de passe,
      « Auto confirm » coché) ;
-   - **SQL Editor** : `insert into public.equipe (email) values ('prenom@exemple.fr');`
-     Pour retirer quelqu'un : `delete from public.equipe where email = '…';` et supprimer son compte.
+   - **SQL Editor** :
+     `insert into public.equipe (user_id, email, nom, role) select id, email, 'Prénom', 'admin' from auth.users where email = 'prenom@exemple.fr';`
 6. **Project Settings → API Keys** : noter l'adresse du projet, la clé publiable
    (`sb_publishable_…`) et la clé secrète (`sb_secret_…`).
 

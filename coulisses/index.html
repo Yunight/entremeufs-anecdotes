@@ -14,8 +14,18 @@
         <img src="/src/logo.webp" width="1078" height="665" alt="Entre Meufs" />
         <span>Les coulisses</span>
       </a>
+      <nav id="menu" class="menu-haut" aria-label="Coulisses" hidden>
+        <a href="#anecdotes" data-page="anecdotes">Anecdotes</a>
+        <a href="#equipe" data-page="equipe">Équipe</a>
+      </nav>
       <div id="compte" class="bandeau-compte" hidden>
-        <span id="compte-email"></span>
+        <a
+          id="compte-nom"
+          class="compte-nom"
+          href="#profil"
+          data-page="profil"
+          title="Mon profil"
+        ></a>
         <button id="deconnexion" class="btn btn-sm btn-neutral" type="button">Sortir</button>
       </div>
     </header>
@@ -179,6 +189,71 @@
           </button>
         </section>
       </div>
+
+      <!-- L'équipe : tout le monde la voit, les admins la gèrent. -->
+      <section id="page-equipe" class="page" aria-labelledby="equipe-titre" hidden>
+        <h1 id="equipe-titre">L'équipe</h1>
+        <p id="equipe-intro" class="page-intro"></p>
+        <form id="form-membre" class="panneau" novalidate hidden>
+          <h2>Ajouter un membre</h2>
+          <div class="panneau-champs">
+            <label class="champ">
+              <span>Adresse e-mail</span>
+              <input name="email" type="email" class="input w-full" autocomplete="off" required />
+            </label>
+            <label class="champ">
+              <span>Nom d'affichage</span>
+              <input name="nom" class="input w-full" maxlength="60" autocomplete="off" required />
+            </label>
+            <label class="champ">
+              <span>Rôle</span>
+              <select name="role" class="select w-full">
+                <option value="editeur">Éditeur : les anecdotes</option>
+                <option value="admin">Admin : tout, équipe comprise</option>
+              </select>
+            </label>
+          </div>
+          <button class="btn btn-neutral">Ajouter</button>
+          <p class="aide">
+            Elle entre ensuite dans les coulisses avec cette adresse : un lien de connexion lui est
+            envoyé à chaque fois.
+          </p>
+        </form>
+        <p id="erreur-equipe" class="alert alert-error" role="alert" hidden></p>
+        <ul id="membres" class="membres" aria-label="Membres de l'équipe"></ul>
+      </section>
+
+      <!-- Mon profil : son nom d'affichage et son adresse. -->
+      <section id="page-profil" class="page" aria-labelledby="profil-titre" hidden>
+        <h1 id="profil-titre">Mon profil</h1>
+        <p class="page-intro">Ton rôle : <span id="profil-role"></span></p>
+        <form id="form-nom" class="panneau" novalidate>
+          <label class="champ">
+            <span>Nom d'affichage</span>
+            <input
+              name="nom"
+              class="input w-full"
+              maxlength="60"
+              autocomplete="nickname"
+              required
+            />
+          </label>
+          <button class="btn btn-neutral">Enregistrer</button>
+          <p id="etat-nom" class="etat" role="status" hidden></p>
+        </form>
+        <form id="form-adresse" class="panneau" novalidate>
+          <label class="champ">
+            <span>Adresse e-mail</span>
+            <input name="email" type="email" class="input w-full" autocomplete="email" required />
+          </label>
+          <button class="btn btn-neutral">Changer d'adresse</button>
+          <p class="aide">
+            Un lien de confirmation part vers la nouvelle adresse. Tant qu'il n'est pas cliqué, tu
+            gardes l'ancienne.
+          </p>
+          <p id="etat-adresse" class="etat" role="status" hidden></p>
+        </form>
+      </section>
     </main>
 
     <template id="modele-carte">

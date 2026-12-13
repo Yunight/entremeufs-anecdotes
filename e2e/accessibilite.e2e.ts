@@ -64,3 +64,17 @@ test("les coulisses : le tableau, avec chaque statut", async ({ page, context })
   await expect(page.locator(".carte")).toHaveCount(4);
   await verifier(page);
 });
+
+test("les coulisses : l'équipe et le profil", async ({ page, context }) => {
+  await fauxSupabase(context, [], [EQUIPE, "editrice@exemple.fr"]);
+  await page.goto("/coulisses/#equipe");
+  await page.getByLabel("Ton adresse e-mail").fill(EQUIPE);
+  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  await page.getByLabel("Code reçu par e-mail").fill(CODE);
+  await page.getByRole("button", { name: "Entrer" }).click();
+  await expect(page.locator(".membre")).toHaveCount(2);
+  await verifier(page);
+  await page.goto("/coulisses/#profil");
+  await expect(page.getByRole("heading", { name: "Mon profil" })).toBeVisible();
+  await verifier(page);
+});

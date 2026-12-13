@@ -46,6 +46,7 @@ export const test = base.extend<{ envois: Envois }>({
       // Provoqués exprès : pannes et refus de l'API ou du faux Supabase, envoi bloqué par la CSP.
       const attendu =
         url.includes("/api/anecdotes") ||
+        url.includes("/api/equipe") ||
         url.startsWith("https://e2e.supabase.co/") ||
         message.text().includes(ESPION);
       if (message.type() === "error" && !attendu) {

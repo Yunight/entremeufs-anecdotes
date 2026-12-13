@@ -3,14 +3,19 @@
 set client_min_messages = warning;
 \o /dev/null
 
-insert into public.equipe (email) values ('animatrice@exemple.fr'), ('cheffe@exemple.fr'), ('bannie@exemple.fr');
--- Les comptes : l'animatrice (adresse confirmée), une curieuse hors équipe, un compte créé au nom
--- de la cheffe sans avoir confirmé l'adresse, et un membre bloqué.
+-- Les comptes : l'animatrice (admin), une éditrice, une curieuse hors équipe, un compte au nom
+-- de la cheffe jamais confirmé, et un membre bloqué.
 insert into auth.users (id, email, email_confirmed_at, banned_until) values
   ('00000000-0000-4000-8000-000000000001', 'Animatrice@Exemple.fr', now(), null),
   ('00000000-0000-4000-8000-000000000002', 'curieuse@exemple.fr', now(), null),
   ('00000000-0000-4000-8000-000000000003', 'cheffe@exemple.fr', null, null),
-  ('00000000-0000-4000-8000-000000000004', 'bannie@exemple.fr', now(), now() + interval '1 year');
+  ('00000000-0000-4000-8000-000000000004', 'bannie@exemple.fr', now(), now() + interval '1 year'),
+  ('00000000-0000-4000-8000-000000000005', 'editrice@exemple.fr', now(), null);
+insert into public.equipe (user_id, email, nom, role) values
+  ('00000000-0000-4000-8000-000000000001', 'animatrice@exemple.fr', 'Animatrice', 'admin'),
+  ('00000000-0000-4000-8000-000000000003', 'cheffe@exemple.fr', 'Cheffe', 'admin'),
+  ('00000000-0000-4000-8000-000000000004', 'bannie@exemple.fr', 'Bannie', 'editeur'),
+  ('00000000-0000-4000-8000-000000000005', 'editrice@exemple.fr', 'Éditrice', 'editeur');
 
 -- Dépôt : réservé à la clé secrète (service_role).
 set role service_role;
@@ -109,7 +114,7 @@ do $$
 declare cible uuid;
 begin
   assert prive.est_equipe(), 'fait partie de l''équipe';
-  assert (select count(*) from public.equipe) = 1, 'voit sa propre ligne';
+  assert (select count(*) from public.equipe) = 4, 'voit toute l''équipe';
   assert (select count(*) from public.anecdotes) = 10, 'lit tout';
   assert (select sum(nombre) from public.statistiques()) = 10, 'statistiques complètes';
   assert (select count(*) from public.anecdotes where recherche @@ websearch_to_tsquery('public.francais', 'chats')) = 1,
@@ -119,7 +124,7 @@ begin
 
   select id into cible from public.anecdotes where theme = 'voisins';
   update public.anecdotes set statut = 'retenue', favori = true, note = 'Pour l''épisode 42' where id = cible;
-  assert (select modifie_par from public.anecdotes where id = cible) = 'Animatrice@Exemple.fr', 'auteur de la modification';
+  assert (select modifie_par from public.anecdotes where id = cible) = 'Animatrice', 'auteur de la modification : son nom';
   assert (select modifie_le from public.anecdotes where id = cible) is not null, 'date de modification';
 
   begin update public.anecdotes set texte = 'réécrit' where id = cible; raise exception 'texte modifiable';
@@ -129,7 +134,8 @@ begin
   begin insert into public.anecdotes (envoi, theme, texte) values (gen_random_uuid(), 'ex', 'x');
     raise exception 'l''équipe invente une anecdote';
   exception when insufficient_privilege then null; end;
-  begin insert into public.equipe (email) values ('intruse@exemple.fr'); raise exception 'l''équipe s''agrandit seule';
+  begin insert into public.equipe (user_id, email, nom) values ('00000000-0000-4000-8000-000000000002', 'curieuse@exemple.fr', 'Intruse');
+    raise exception 'l''équipe s''agrandit seule';
   exception when insufficient_privilege then null; end;
   begin update public.themes set actif = false; raise exception 'thèmes modifiables';
   exception when insufficient_privilege then null; end;
@@ -195,6 +201,77 @@ do $$ begin
 end $$;
 reset role;
 drop table public.oubliee;
+
+-- Rôles. L'éditrice : tout sur les anecdotes, son propre nom, rien d'autre sur l'équipe.
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000005","email":"editrice@exemple.fr"}';
+do $$ begin
+  assert prive.est_equipe() and not prive.est_admin(), 'éditrice : membre, pas admin';
+  assert (select count(*) from public.anecdotes) = 9, 'l''éditrice lit tout';
+  update public.anecdotes set favori = true where theme = 'ex';
+  assert (select bool_and(favori) from public.anecdotes where theme = 'ex'), 'l''éditrice annote';
+  update public.equipe set nom = 'Léa' where user_id = auth.uid();
+  assert (select nom from public.equipe where user_id = auth.uid()) = 'Léa', 'change son propre nom';
+  update public.equipe set nom = 'Piratée' where user_id = '00000000-0000-4000-8000-000000000001';
+  assert (select nom from public.equipe where user_id = '00000000-0000-4000-8000-000000000001') = 'Animatrice',
+    'ne change pas le nom des autres';
+  begin update public.equipe set role = 'admin' where user_id = auth.uid(); raise exception 'éditrice devenue admin';
+  exception when sqlstate 'PT403' then null; end;
+  begin update public.equipe set email = 'autre@exemple.fr' where user_id = auth.uid(); raise exception 'e-mail changé sans confirmation';
+  exception when insufficient_privilege then null; end;
+  begin delete from public.equipe where user_id = '00000000-0000-4000-8000-000000000004'; raise exception 'éditrice retire quelqu''un';
+  exception when insufficient_privilege then null; end;
+  begin perform public.role_de(auth.uid()); raise exception 'role_de ouverte';
+  exception when insufficient_privilege then null; end;
+  begin perform public.compte_de('x@exemple.fr'); raise exception 'compte_de ouverte';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- L'admin : change les rôles et les noms, mais ne peut pas laisser l'équipe sans admin confirmée...
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000001","email":"animatrice@exemple.fr"}';
+do $$ begin
+  assert prive.est_admin(), 'animatrice admin';
+  update public.equipe set nom = 'Léa B.' where user_id = '00000000-0000-4000-8000-000000000005';
+  assert (select nom from public.equipe where user_id = '00000000-0000-4000-8000-000000000005') = 'Léa B.', 'l''admin renomme';
+  update public.equipe set role = 'editeur' where user_id = '00000000-0000-4000-8000-000000000003';
+  begin update public.equipe set role = 'editeur' where user_id = auth.uid(); raise exception 'plus aucune admin';
+  exception when sqlstate 'PT409' then null; end;
+  update public.equipe set role = 'admin' where user_id = '00000000-0000-4000-8000-000000000005';
+  update public.equipe set role = 'editeur' where user_id = auth.uid();
+  assert not prive.est_admin(), 'redevenue éditrice';
+end $$;
+reset role;
+-- ... et la clé secrète (l'API) non plus.
+do $$ begin
+  begin delete from public.equipe where role = 'admin'; raise exception 'dernière admin retirée';
+  exception when sqlstate 'PT409' then null; end;
+end $$;
+update public.equipe set role = 'admin' where user_id = '00000000-0000-4000-8000-000000000001';
+
+-- L'API : le rôle d'un compte (confirmé, non bloqué) et le compte d'une adresse.
+set role service_role;
+do $$ begin
+  assert public.role_de('00000000-0000-4000-8000-000000000001') = 'admin', 'role_de admin';
+  assert public.role_de('00000000-0000-4000-8000-000000000003') is null, 'role_de : adresse non confirmée';
+  assert public.role_de('00000000-0000-4000-8000-000000000004') is null, 'role_de : compte bloqué';
+  assert public.compte_de(' Curieuse@Exemple.fr ') = '00000000-0000-4000-8000-000000000002', 'compte_de';
+  assert public.compte_de('personne@exemple.fr') is null, 'compte_de inconnue';
+end $$;
+reset role;
+
+-- Nouvelle adresse confirmée : l'équipe suit, l'accès reste.
+update auth.users set email = 'Lea.Nouvelle@Exemple.fr' where id = '00000000-0000-4000-8000-000000000005';
+do $$ begin
+  assert (select email from public.equipe where user_id = '00000000-0000-4000-8000-000000000005') = 'lea.nouvelle@exemple.fr',
+    'l''équipe suit le changement d''adresse';
+end $$;
+-- Compte supprimé : il quitte l'équipe avec lui.
+delete from auth.users where id = '00000000-0000-4000-8000-000000000004';
+do $$ begin
+  assert not exists (select 1 from public.equipe where user_id = '00000000-0000-4000-8000-000000000004'), 'compte supprimé, membre retiré';
+end $$;
 
 -- Recherche sans accents, dans les deux sens.
 set role service_role;

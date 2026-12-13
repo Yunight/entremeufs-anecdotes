@@ -9,6 +9,7 @@ import {
   type Statut,
   titreTheme,
 } from "./donnees.ts";
+import { brancherEquipe, COLONNES_MEMBRE, type Membre } from "./equipe.ts";
 import { enCsv, enJson, nomDeFichier } from "./export.ts";
 import {
   appliquerFiltres,
@@ -54,15 +55,63 @@ const barreSelection = trouver("selection");
 
 // ---------- Écrans ----------
 
-type Ecran = "chargement" | "connexion" | "refus" | "tableau";
-function montrer(ecran: Ecran, email?: string): void {
+type Ecran = "chargement" | "connexion" | "refus" | "coulisses";
+const menu = trouver("menu");
+const pageEquipe = trouver("page-equipe");
+const pageProfil = trouver("page-profil");
+
+/** `nom` : ce qui s'affiche en haut à droite (le nom d'affichage, ou l'adresse si refusée). */
+function montrer(ecran: Ecran, nom?: string): void {
   chargement.hidden = ecran !== "chargement";
   connexion.hidden = ecran !== "connexion";
   refus.hidden = ecran !== "refus";
-  tableau.hidden = ecran !== "tableau";
-  compte.hidden = !email;
-  trouver("compte-email").textContent = email ?? "";
+  menu.hidden = ecran !== "coulisses";
+  if (ecran === "coulisses") afficherPage();
+  else for (const page of [tableau, pageEquipe, pageProfil]) page.hidden = true;
+  compte.hidden = !nom;
+  const lien = trouver<HTMLAnchorElement>("compte-nom");
+  lien.textContent = nom ?? "";
+  // Pour qui n'est pas de l'équipe, pas de profil à ouvrir.
+  if (ecran === "coulisses") lien.href = "#profil";
+  else lien.removeAttribute("href");
 }
+
+// ---------- Pages : Anecdotes, Équipe, Mon profil (selon l'ancre de l'adresse) ----------
+
+type Page = "anecdotes" | "equipe" | "profil";
+function pageDemandee(): Page {
+  const ancre = location.hash.slice(1);
+  return ancre === "equipe" || ancre === "profil" ? ancre : "anecdotes";
+}
+
+let moi: Membre | undefined;
+const equipe = brancherEquipe({
+  trouver,
+  signaler,
+  demanderConfirmation,
+  moi: () => moi,
+  quandJeChange: (membre) => {
+    moi = membre;
+    trouver("compte-nom").textContent = membre.nom;
+  },
+});
+
+function afficherPage(): void {
+  const page = pageDemandee();
+  tableau.hidden = page !== "anecdotes";
+  pageEquipe.hidden = page !== "equipe";
+  pageProfil.hidden = page !== "profil";
+  for (const lien of document.querySelectorAll<HTMLAnchorElement>("[data-page]")) {
+    if (lien.dataset.page === page) lien.ariaCurrent = "page";
+    else lien.ariaCurrent = null;
+  }
+  if (page === "equipe") void equipe.afficherEquipe();
+  if (page === "profil") equipe.afficherProfil();
+}
+
+window.addEventListener("hashchange", () => {
+  if (!menu.hidden) afficherPage();
+});
 
 function signaler(zone: HTMLElement, message: string): void {
   zone.textContent = message;
@@ -207,7 +256,7 @@ function lireFormulaire(): Filtres {
 
 function changerFiltres(nouveaux: Filtres): void {
   filtres = nouveaux;
-  history.replaceState(null, "", `${location.pathname}${ecrireFiltres(filtres)}`);
+  history.replaceState(null, "", `${location.pathname}${ecrireFiltres(filtres)}${location.hash}`);
   afficherFiltres();
   void charger();
 }
@@ -662,19 +711,25 @@ trouver("selection-json").addEventListener("click", () => {
 
 let ouvert = false;
 
-async function entrer(email: string): Promise<void> {
-  // L'adresse est-elle dans l'équipe ? La base ne renvoie que sa propre ligne, ou rien.
-  const { data, error } = await supabase.from("equipe").select("email").limit(1);
+async function entrer(id: string, email: string): Promise<void> {
+  // Sa ligne dans l'équipe : absente pour qui n'en fait pas partie (la base ne montre rien).
+  const { data, error } = await supabase
+    .from("equipe")
+    .select(COLONNES_MEMBRE)
+    .eq("user_id", id)
+    .maybeSingle();
   if (error) {
     montrer("connexion");
     signaler(erreurConnexion, "Impossible de joindre la base. Recharge la page.");
     return;
   }
-  if (!data?.length) {
+  if (!data) {
+    moi = undefined;
     montrer("refus", email);
     return;
   }
-  montrer("tableau", email);
+  moi = data as Membre;
+  montrer("coulisses", moi.nom);
   if (ouvert) return;
   ouvert = true;
   afficherFiltres();
@@ -684,8 +739,9 @@ async function entrer(email: string): Promise<void> {
 supabase.auth.onAuthStateChange((evenement, session) => {
   // Hors de la boucle de Supabase : ses appels ne doivent pas attendre ici.
   setTimeout(() => {
-    if (evenement === "TOKEN_REFRESHED" || evenement === "USER_UPDATED") return;
+    if (evenement === "TOKEN_REFRESHED") return;
     if (!session?.user.email) {
+      moi = undefined;
       ouvert = false;
       liste.replaceChildren();
       selection.clear();
@@ -695,6 +751,7 @@ supabase.auth.onAuthStateChange((evenement, session) => {
       montrer("connexion");
       return;
     }
-    void entrer(session.user.email);
+    // USER_UPDATED : l'adresse a peut-être changé, on relit sa ligne.
+    void entrer(session.user.id, session.user.email);
   });
 });
