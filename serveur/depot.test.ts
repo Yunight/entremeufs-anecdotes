@@ -5,6 +5,7 @@ import {
   lireAnecdotes,
   MESSAGES,
   type Reglages,
+  cleDAdresse,
   reglagesDepuis,
 } from "./depot.ts";
 
@@ -165,4 +166,37 @@ test("la clé publiable mise à la place de la secrète est refusée, avec un me
   ).toBeUndefined();
   expect(erreur).toHaveBeenCalledWith(expect.stringContaining("clé publiable"));
   erreur.mockRestore();
+});
+
+test("IPv6 : tout le bloc /64 compte pour une seule connexion", () => {
+  expect(cleDAdresse("2a01:cb00:1234:5678:aaaa:bbbb:cccc:dddd")).toBe("2a01:cb00:1234:5678::/64");
+  expect(cleDAdresse("2a01:cb00:1234:5678::1")).toBe("2a01:cb00:1234:5678::/64");
+  expect(cleDAdresse("2A01:CB00:1234:5678:0:0:0:2")).toBe("2a01:cb00:1234:5678::/64");
+  expect(cleDAdresse("2a01:cb00::1")).toBe("2a01:cb00:0:0::/64");
+  expect(cleDAdresse("2a01:0cb0:0001:0000::9")).toBe("2a01:cb0:1:0::/64");
+  expect(cleDAdresse("[2a01:cb00:1:2::3]")).toBe("2a01:cb00:1:2::/64");
+  expect(cleDAdresse("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+});
+
+test("IPv4, même écrite à la mode IPv6, reste l'adresse entière", () => {
+  expect(cleDAdresse("203.0.113.7")).toBe("203.0.113.7");
+  expect(cleDAdresse("::ffff:203.0.113.7")).toBe("203.0.113.7");
+  expect(cleDAdresse(" 203.0.113.7 ")).toBe("203.0.113.7");
+  expect(cleDAdresse("inconnue")).toBe("inconnue");
+});
+
+test("deux adresses du même bloc IPv6 donnent la même empreinte", async () => {
+  const corps: string[] = [];
+  const appeler = (async (_url: string, init?: RequestInit) => {
+    corps.push(init?.body as string);
+    return new Response("null", { status: 200 });
+  }) as typeof fetch;
+  const reglages = { supabase: "https://p.supabase.co", cle: "sb_secret_x", sel: "s" };
+  for (const ip of ["2a01:cb00:1:2::a", "2a01:cb00:1:2:ffff::b"]) {
+    const r = requete(BON);
+    r.headers.set("x-forwarded-for", ip);
+    await deposer(r, reglages, appeler);
+  }
+  const empreintes = corps.map((c) => (JSON.parse(c) as { empreinte: string }).empreinte);
+  expect(empreintes[0]).toBe(empreintes[1]);
 });

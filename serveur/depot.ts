@@ -74,10 +74,36 @@ export function empreinte(ip: string, sel: string, maintenant = new Date()): str
   return createHmac("sha256", sel).update(`${jour}|${ip}`).digest("base64url");
 }
 
-/** Sur Vercel, la première adresse de `x-forwarded-for` est posée par Vercel lui-même. */
+/**
+ * Ce qui identifie une connexion pour la limite d'envois. En IPv6, une seule box reçoit tout un
+ * bloc /64 (des milliards d'adresses) : on ne garde que ce bloc, sinon changer d'adresse à chaque
+ * envoi contournerait la limite. Une IPv4 écrite à la mode IPv6 (`::ffff:1.2.3.4`) reste une IPv4.
+ */
+export function cleDAdresse(ip: string): string {
+  const adresse =
+    ip
+      .trim()
+      .toLowerCase()
+      .replace(/^\[|\]$/g, "")
+      .split("%")[0] ?? "";
+  const ipv4 = /(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(adresse);
+  if (ipv4 && (!adresse.includes(":") || /^(?:0*:)*:?ffff:/.test(adresse))) return ipv4[1];
+  if (!adresse.includes(":")) return adresse;
+  const [debut = "", fin] = adresse.split("::");
+  const gauche = debut ? debut.split(":") : [];
+  const droite = fin ? fin.split(":") : [];
+  const manquants = fin === undefined ? 0 : 8 - gauche.length - droite.length;
+  const groupes = [...gauche, ...Array<string>(Math.max(0, manquants)).fill("0"), ...droite];
+  return `${groupes
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
+}
+
+/** Sur Vercel, `x-forwarded-for` est réécrit par Vercel lui-même : impossible d'y glisser une fausse adresse. */
 function adresseIp(requete: Request): string {
   const transmise = requete.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return transmise || requete.headers.get("x-real-ip") || "inconnue";
+  return cleDAdresse(transmise || requete.headers.get("x-real-ip") || "inconnue");
 }
 
 function repondre(statut: number, corps: Record<string, unknown>): Response {

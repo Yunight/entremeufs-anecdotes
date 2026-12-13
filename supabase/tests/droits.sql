@@ -3,7 +3,14 @@
 set client_min_messages = warning;
 \o /dev/null
 
-insert into public.equipe (email) values ('animatrice@exemple.fr');
+insert into public.equipe (email) values ('animatrice@exemple.fr'), ('cheffe@exemple.fr'), ('bannie@exemple.fr');
+-- Les comptes : l'animatrice (adresse confirmée), une curieuse hors équipe, un compte créé au nom
+-- de la cheffe sans avoir confirmé l'adresse, et un membre bloqué.
+insert into auth.users (id, email, email_confirmed_at, banned_until) values
+  ('00000000-0000-4000-8000-000000000001', 'Animatrice@Exemple.fr', now(), null),
+  ('00000000-0000-4000-8000-000000000002', 'curieuse@exemple.fr', now(), null),
+  ('00000000-0000-4000-8000-000000000003', 'cheffe@exemple.fr', null, null),
+  ('00000000-0000-4000-8000-000000000004', 'bannie@exemple.fr', now(), now() + interval '1 year');
 
 -- Dépôt : réservé à la clé secrète (service_role).
 set role service_role;
@@ -70,7 +77,7 @@ reset role;
 
 -- Connectée mais hors de l'équipe : ne voit rien, ne change rien.
 set role authenticated;
-set request.jwt.claims = '{"email":"curieuse@exemple.fr"}';
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000002","email":"curieuse@exemple.fr"}';
 do $$ begin
   assert (select count(*) from public.anecdotes) = 0, 'hors équipe : aucune anecdote visible';
   assert not prive.est_equipe(), 'hors équipe';
@@ -87,7 +94,7 @@ end $$;
 
 -- L'équipe (adresse en majuscules dans le jeton : même personne).
 set role authenticated;
-set request.jwt.claims = '{"email":"Animatrice@Exemple.fr"}';
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000001","email":"Animatrice@Exemple.fr"}';
 do $$
 declare cible uuid;
 begin
@@ -121,6 +128,63 @@ begin
   assert (select count(*) from public.anecdotes) = 9, 'suppression';
 end $$;
 reset role;
+
+-- Adresse de l'équipe mais jamais confirmée, ou compte bloqué : pas d'accès.
+-- Et un jeton qui annonce l'e-mail de l'animatrice sans être son compte non plus.
+set role authenticated;
+do $$
+declare jeton text;
+begin
+  foreach jeton in array array[
+    '{"sub":"00000000-0000-4000-8000-000000000003","email":"cheffe@exemple.fr"}',
+    '{"sub":"00000000-0000-4000-8000-000000000004","email":"bannie@exemple.fr"}',
+    '{"sub":"00000000-0000-4000-8000-000000000002","email":"animatrice@exemple.fr"}',
+    '{"email":"animatrice@exemple.fr"}'
+  ] loop
+    perform set_config('request.jwt.claims', jeton, true);
+    assert not prive.est_equipe(), 'refusée : ' || jeton;
+    assert (select count(*) from public.anecdotes) = 0, 'aucune anecdote : ' || jeton;
+    assert (select count(*) from public.equipe) = 0, 'aucune ligne d''équipe : ' || jeton;
+    delete from public.anecdotes;
+  end loop;
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.anecdotes) = 9, 'rien supprimé sans accès';
+end $$;
+
+-- Plafond global : 300 envois par heure, quelles que soient les adresses.
+-- On complète jusqu'à 299 envois dans l'heure (les tests plus haut en ont déjà fait quelques-uns).
+insert into public.envois_recents (empreinte)
+select 'foule-' || n from generate_series(
+  1, 299 - (select count(*)::int from public.envois_recents where cree_le > now() - interval '1 hour')
+) n;
+set role service_role;
+select public.deposer_anecdotes('ip-300', '[{"theme":"ex","texte":"le trois-centième passe"}]');
+do $$ begin
+  perform public.deposer_anecdotes('ip-301', '[{"theme":"ex","texte":"de trop"}]');
+  raise exception 'plafond global dépassé';
+exception when sqlstate 'PT429' then null;
+end $$;
+reset role;
+delete from public.envois_recents where empreinte like 'foule-%' or empreinte = 'ip-300';
+delete from public.anecdotes where texte = 'le trois-centième passe';
+
+-- Une table ajoutée plus tard sans droits explicites reste fermée à l'API.
+create table public.oubliee (x int);
+set role anon;
+do $$ begin
+  begin perform 1 from public.oubliee; raise exception 'nouvelle table ouverte à anon';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set role authenticated;
+do $$ begin
+  begin perform 1 from public.oubliee; raise exception 'nouvelle table ouverte à authenticated';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+drop table public.oubliee;
 
 -- Recherche sans accents, dans les deux sens.
 set role service_role;

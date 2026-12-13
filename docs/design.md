@@ -127,7 +127,13 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
   des anecdotes. Vercel voit l'adresse IP, comme tout hébergeur : « anonyme » veut dire que le
   podcast ne sait pas qui écrit.
 - Droits de la base testés à chaque changement (`pnpm test:db`) : public, compte hors équipe,
-  équipe, clé secrète.
+  équipe, clé secrète, adresse non confirmée, compte bloqué, jeton qui reprend l'e-mail d'une autre.
+- Faire partie de l'équipe = un compte Supabase à l'adresse confirmée, non bloqué, listé dans
+  `equipe`. L'équipe ne peut changer que statut, favori et note ; jamais le texte ni la date.
+- Limites d'envoi : 5 par connexion en 10 minutes (en IPv6, par bloc /64) et 300 par heure en tout,
+  pour qu'on ne puisse pas remplir la base. Les empreintes d'adresses s'effacent après un jour.
+- Fermé par défaut : une table ou fonction ajoutée plus tard dans `public` n'est pas ouverte à
+  l'API tant qu'on ne l'a pas décidé.
 - Sur GitHub, les tests n'ont que le droit de lire le dépôt.
 
 ## Tests

@@ -1,4 +1,4 @@
-// Préfixée : toutes les pages de yunight.github.io partagent le même stockage.
+// Préfixée : les coulisses vivent à la même adresse et ont leurs propres clés.
 const CLE = "entremeufs-brouillon";
 const DUREE_MAX_MS = 24 * 60 * 60 * 1000;
 

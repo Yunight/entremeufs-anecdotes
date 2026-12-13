@@ -3,7 +3,7 @@ export const RESERVATION =
   "https://books.google.fr/books/about/L_Amour_c_est_quoi_ce_bordel_Histoires_v.html?id=Qm03EgAAQBAJ&redir_esc=y";
 
 /**
- * `false` : la modale ne s'ouvre qu'avec `?bd` dans l'adresse (yunight.github.io/entremeufs/?bd),
+ * `false` : la modale ne s'ouvre qu'avec `?bd` dans l'adresse (entremeufs-anecdotes.vercel.app/?bd),
  * pour la montrer sans l'imposer à tout le monde. `true` : elle s'ouvre pour toutes les visiteuses.
  */
 export const POUR_TOUS = false;
@@ -13,7 +13,7 @@ const FIN = new Date(2027, 1, 5).getTime();
 /** Laisse le logo et les stickers se poser avant d'ouvrir la modale. */
 export const DELAI_OUVERTURE_MS = 1500;
 
-// Préfixée : toutes les pages de yunight.github.io partagent le même stockage.
+// Préfixée : les coulisses vivent à la même adresse et ont leurs propres clés.
 const CLE = "entremeufs-bd";
 
 /** Ce que l'appareil retient : le moment où la modale s'est affichée, et si on a réservé. */
