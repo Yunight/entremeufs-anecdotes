@@ -246,11 +246,26 @@ do $$ begin
   assert not prive.est_admin(), 'redevenue éditrice';
 end $$;
 reset role;
--- ... et la clé secrète (l'API) non plus.
+-- Une admin à l'adresse non confirmée ne compte pas : la seule admin valide (5) reste admin.
+update public.equipe set role = 'admin' where user_id = '00000000-0000-4000-8000-000000000003';
+do $$ begin
+  begin update public.equipe set role = 'editeur' where user_id = '00000000-0000-4000-8000-000000000005';
+    raise exception 'plus aucune admin valide';
+  exception when sqlstate 'PT409' then null; end;
+end $$;
+update public.equipe set role = 'editeur' where user_id = '00000000-0000-4000-8000-000000000003';
+-- Les fonctions de déclencheur ne sont ouvertes à personne.
+do $$ begin
+  assert not has_function_privilege('anon', 'prive.suivre_email()', 'execute'), 'suivre_email ouverte';
+  assert not has_function_privilege('authenticated', 'prive.garder_equipe()', 'execute'), 'garder_equipe ouverte';
+end $$;
+-- ... et la clé secrète (l'API) non plus, avec les mêmes droits que l'API.
+set role service_role;
 do $$ begin
   begin delete from public.equipe where role = 'admin'; raise exception 'dernière admin retirée';
   exception when sqlstate 'PT409' then null; end;
 end $$;
+reset role;
 update public.equipe set role = 'admin' where user_id = '00000000-0000-4000-8000-000000000001';
 
 -- L'API : le rôle d'un compte (confirmé, non bloqué) et le compte d'une adresse.

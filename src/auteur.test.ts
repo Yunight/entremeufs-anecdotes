@@ -59,3 +59,13 @@ test("sans crypto.randomUUID (vieux navigateurs), un identifiant de la même for
   const { identifiantAnonyme } = await import("./auteur.ts");
   expect(identifiantAnonyme()).toMatch(UUID);
 });
+
+test("« Tout effacer » oublie l'identifiant : la personne suivante en a un autre", async () => {
+  const s = stockage();
+  vi.stubGlobal("localStorage", { ...s, removeItem: (cle: string) => void s.valeurs.delete(cle) });
+  const { identifiantAnonyme, oublierIdentifiant } = await import("./auteur.ts");
+  const avant = identifiantAnonyme();
+  oublierIdentifiant();
+  expect(s.valeurs.has("entremeufs-auteur")).toBe(false);
+  expect(identifiantAnonyme()).not.toBe(avant);
+});

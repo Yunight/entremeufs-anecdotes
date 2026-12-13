@@ -141,6 +141,11 @@ async function ajouter(requete: Request, supabase: Appel): Promise<Response> {
     { method: "POST", body: JSON.stringify({ user_id: compte, ...nouveau }) },
     { prefer: "return=representation", accept: "application/vnd.pgrst.object+json" },
   );
+  if (!ajout.ok && creation.ok) {
+    // Le compte vient d'être créé pour rien : on le supprime, pour ne pas laisser de compte hors équipe.
+    const annulation = await supabase(`/auth/v1/admin/users/${compte}`, { method: "DELETE" });
+    if (!annulation.ok) console.error(`Compte orphelin non supprimé : ${annulation.status}`);
+  }
   if (ajout.status === 409) return refuser(409, MESSAGES_EQUIPE.dejaLa);
   if (!ajout.ok) throw new Error(`ajout dans l'équipe : ${ajout.status}`);
   return repondre(201, { membre: (await ajout.json()) as Membre });

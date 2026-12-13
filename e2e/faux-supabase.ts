@@ -141,6 +141,8 @@ export type FauxSupabase = {
   lenteurAuProchainChangement: number;
   /** Refuse le prochain changement de rôle avec ce code (règles de la base). */
   refusAuProchainRole: "PT409" | undefined;
+  /** Nombre de lectures de la table `equipe`. */
+  lectures: number;
   /** La table `equipe`. */
   membres: Membre[];
   /** Changements d'adresse demandés : nouvelle adresse et page où ramène le lien. */
@@ -161,6 +163,7 @@ export async function fauxSupabase(
     panneAuProchainChangement: false,
     lenteurAuProchainChangement: 0,
     refusAuProchainRole: undefined,
+    lectures: 0,
     membres: equipe.map((m) => (typeof m === "string" ? membre(m) : { ...m })),
     changementsAdresse: [],
   };
@@ -217,6 +220,7 @@ export async function fauxSupabase(
     const moi = membreDe(connectee);
     const dansEquipe = !!moi;
     if (chemin === "/rest/v1/equipe") {
+      if (methode === "GET") etat.lectures += 1;
       // Les règles de la base : l'équipe se voit ; on se modifie soi-même, l'admin modifie tout le monde.
       let choisis = dansEquipe ? etat.membres : [];
       for (const [colonne, filtre] of url.searchParams) {

@@ -19,6 +19,7 @@ import {
   RESERVATION,
 } from "./bd.ts";
 import { garderBrouillon, lireBrouillon } from "./brouillon.ts";
+import { oublierIdentifiant } from "./auteur.ts";
 import { EnvoiRefuse, envoyer, preparerEnvoi } from "./envoi.ts";
 
 function trouver<T extends HTMLElement>(id: string): T {
@@ -201,6 +202,8 @@ trouver("effacer").addEventListener("click", () => {
 confirmer.addEventListener("close", () => {
   if (confirmer.returnValue !== "effacer") return;
   vider();
+  // Téléphone partagé : la personne suivante ne sera pas confondue avec celle-ci.
+  oublierIdentifiant();
   liste.querySelector("summary")?.focus();
 });
 

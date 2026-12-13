@@ -2,7 +2,7 @@
  * Identifiant anonyme de l'appareil : un tirage au hasard, gardé dans le navigateur, envoyé avec
  * chaque envoi. Il ne dit rien de la personne (ni nom, ni adresse, ni lien avec l'adresse IP) ;
  * il permet seulement à l'équipe de voir que plusieurs anecdotes viennent du même appareil.
- * Vider les données du site en tire un nouveau.
+ * « Tout effacer » ou vider les données du site en tirent un nouveau.
  */
 
 // Préfixée : les coulisses vivent à la même adresse et ont leurs propres clés.
@@ -17,6 +17,19 @@ function tirer(): string {
   o[8] = (o[8] & 0x3f) | 0x80;
   const h = [...o].map((b) => b.toString(16).padStart(2, "0")).join("");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Oublie l'identifiant (« Tout effacer ») : sur un téléphone partagé, la personne suivante en aura
+ * un autre et ne sera pas confondue avec la précédente.
+ */
+export function oublierIdentifiant(): void {
+  deSecours = undefined;
+  try {
+    localStorage.removeItem(CLE);
+  } catch {
+    // Stockage bloqué : rien n'était gardé.
+  }
 }
 
 /** Stockage bloqué (navigation privée stricte) : un identifiant pour la visite, au moins. */

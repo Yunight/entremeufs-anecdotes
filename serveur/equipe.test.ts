@@ -96,6 +96,26 @@ test("une adresse qui a déjà un compte le réutilise", async () => {
   expect(chemins()).toContain("POST /rest/v1/rpc/compte_de");
 });
 
+test("ajout dans l'équipe raté : le compte tout juste créé est supprimé", async () => {
+  const erreur = vi.spyOn(console, "error").mockImplementation(() => {});
+  for (const statut of [409, 500]) {
+    const { appeler, chemins } = faux({
+      "POST /rest/v1/equipe": () => Response.json({}, { status: statut }),
+    });
+    await gererEquipe(requete("POST", { corps: LEA }), REGLAGES, appeler);
+    expect(chemins()).toContain(`DELETE /auth/v1/admin/users/${AUTRE}`);
+  }
+  // Un compte qui existait avant, lui, n'est jamais supprimé.
+  const { appeler, chemins } = faux({
+    "POST /auth/v1/admin/users": () => Response.json({ code: "email_exists" }, { status: 422 }),
+    "POST /rest/v1/rpc/compte_de": () => Response.json(AUTRE),
+    "POST /rest/v1/equipe": () => Response.json({}, { status: 409 }),
+  });
+  await gererEquipe(requete("POST", { corps: LEA }), REGLAGES, appeler);
+  expect(chemins()).not.toContain(`DELETE /auth/v1/admin/users/${AUTRE}`);
+  erreur.mockRestore();
+});
+
 test("déjà dans l'équipe : refus clair", async () => {
   const { appeler } = faux({
     "POST /rest/v1/equipe": () => Response.json({ code: "23505" }, { status: 409 }),

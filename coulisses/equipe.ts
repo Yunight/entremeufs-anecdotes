@@ -236,7 +236,7 @@ export function brancherEquipe(outils: Outils): {
     }
     const { error } = await supabase.auth.updateUser(
       { email },
-      { emailRedirectTo: `${location.origin}/coulisses/#profil` },
+      { emailRedirectTo: `${location.origin}/coulisses/` },
     );
     if (error) {
       signaler(

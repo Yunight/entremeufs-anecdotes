@@ -137,6 +137,13 @@ formEmail.addEventListener("submit", async (evenement) => {
     options: { shouldCreateUser: false, emailRedirectTo: `${location.origin}/coulisses/` },
   });
   // Même réponse que l'adresse existe ou non : la page ne dit pas qui fait partie de l'équipe.
+  if (error?.status === 429) {
+    signaler(
+      erreurConnexion,
+      "Trop de codes demandés : réessaie dans une heure, ou utilise le dernier code reçu.",
+    );
+    return;
+  }
   if (error && error.status !== 400 && error.status !== 422) {
     signaler(
       erreurConnexion,
@@ -752,7 +759,14 @@ async function entrer(id: string, email: string): Promise<void> {
     montrer("refus", email);
     return;
   }
+  // Déjà entrée (Supabase redit « connectée » à chaque retour sur l'onglet) : on met seulement à
+  // jour son nom, sans réafficher la page, pour ne pas effacer ce qu'elle est en train d'écrire.
+  const dejaLa = ouvert && moi?.user_id === id;
   moi = data as Membre;
+  if (dejaLa) {
+    trouver("compte-nom").textContent = moi.nom;
+    return;
+  }
   montrer("coulisses", moi.nom);
   if (ouvert) return;
   ouvert = true;

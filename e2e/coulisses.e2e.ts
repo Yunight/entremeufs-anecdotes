@@ -530,6 +530,12 @@ test("chacun change son nom d'affichage et son adresse", async ({ page, context 
   await expect(page.getByText("Ton rôle : Éditeur")).toBeVisible();
 
   const nom = page.locator("#form-nom");
+  // Retour sur l'onglet en pleine saisie : Supabase redit « connectée », la saisie reste.
+  await nom.getByLabel("Nom d'affichage").fill("En cours");
+  const requetes = supabase.lectures;
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => supabase.lectures).toBeGreaterThan(requetes);
+  await expect(nom.getByLabel("Nom d'affichage")).toHaveValue("En cours");
   await nom.getByLabel("Nom d'affichage").fill("  Zoé B.  ");
   await nom.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#etat-nom")).toHaveText("C'est enregistré.");
@@ -549,6 +555,6 @@ test("chacun change son nom d'affichage et son adresse", async ({ page, context 
     "clique sur le lien envoyé à zoe.b@exemple.fr",
   );
   expect(supabase.changementsAdresse).toEqual([
-    { email: "zoe.b@exemple.fr", retour: new URL("/coulisses/#profil", page.url()).href },
+    { email: "zoe.b@exemple.fr", retour: new URL("/coulisses/", page.url()).href },
   ]);
 });
