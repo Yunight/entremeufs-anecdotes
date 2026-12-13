@@ -1,6 +1,6 @@
 /**
- * Faux projet Supabase pour tester les coulisses sans réseau : connexion par code, table des
- * anecdotes avec ses filtres, statistiques. Juste ce que la page demande, comme PostgREST le ferait.
+ * Faux projet Supabase pour tester les coulisses sans réseau : connexion par lien, table des
+ * anecdotes avec ses filtres, statistiques, temps réel. Juste ce que la page demande, comme PostgREST le ferait.
  */
 import { createHash } from "node:crypto";
 import type { BrowserContext, Route } from "@playwright/test";
@@ -127,7 +127,7 @@ function garder(ligne: Ligne, colonne: string, filtre: string): boolean {
 
 export type FauxSupabase = {
   lignes: Ligne[];
-  /** Adresses qui ont demandé un code. */
+  /** Adresses qui ont demandé un lien. */
   liensDemandes: string[];
   /** Pages où le lien de l'e-mail doit ramener. */
   redirections: (string | null)[];
@@ -145,7 +145,44 @@ export type FauxSupabase = {
   membres: Membre[];
   /** Changements d'adresse demandés : nouvelle adresse et page où ramène le lien. */
   changementsAdresse: { email: string; retour: string | null }[];
+  /** Le temps réel : comme si une autre personne de l'équipe, ou un envoi, changeait la table. */
+  direct: {
+    /** Pages abonnées aux changements de la table des anecdotes. */
+    abonnees: () => number;
+    ajouter: (...lignes: Ligne[]) => void;
+    modifier: (id: string, changement: Partial<Ligne>) => void;
+    supprimer: (id: string) => void;
+  };
 };
+
+type Abonnee = { envoyer: (message: string) => void; sujet: string; liaison: number };
+
+/** Les messages du serveur Realtime (Phoenix, format 2.0.0 : un tableau JSON). */
+function messageRealtime(
+  abonnee: Abonnee,
+  type: "INSERT" | "UPDATE" | "DELETE",
+  ligne: Partial<Ligne>,
+): string {
+  return JSON.stringify([
+    null,
+    null,
+    abonnee.sujet,
+    "postgres_changes",
+    {
+      ids: [abonnee.liaison],
+      data: {
+        type,
+        schema: "public",
+        table: "anecdotes",
+        commit_timestamp: new Date().toISOString(),
+        columns: [],
+        record: type === "DELETE" ? {} : ligne,
+        old_record: type === "INSERT" ? {} : { id: ligne.id },
+        errors: null,
+      },
+    },
+  ]);
+}
 
 export async function fauxSupabase(
   context: BrowserContext,
@@ -164,7 +201,67 @@ export async function fauxSupabase(
     lectures: 0,
     membres: equipe.map((m) => (typeof m === "string" ? membre(m) : { ...m })),
     changementsAdresse: [],
+    direct: {
+      abonnees: () => abonnees.length,
+      ajouter: (...nouvelles) => {
+        for (const ligne of nouvelles) {
+          etat.lignes.push({ ...ligne });
+          for (const a of abonnees) a.envoyer(messageRealtime(a, "INSERT", ligne));
+        }
+      },
+      modifier: (id, changement) => {
+        const ligne = etat.lignes.find((l) => l.id === id);
+        if (!ligne) throw new Error(`Anecdote ${id} introuvable`);
+        Object.assign(ligne, changement);
+        for (const a of abonnees) a.envoyer(messageRealtime(a, "UPDATE", ligne));
+      },
+      supprimer: (id) => {
+        etat.lignes = etat.lignes.filter((l) => l.id !== id);
+        for (const a of abonnees) a.envoyer(messageRealtime(a, "DELETE", { id }));
+      },
+    },
   };
+  const abonnees: Abonnee[] = [];
+
+  // Le serveur Realtime : rejoindre le canal, battements de cœur, départ.
+  await context.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+    let abonnee: Abonnee | undefined;
+    const quitter = () => {
+      if (abonnee) abonnees.splice(abonnees.indexOf(abonnee), 1);
+      abonnee = undefined;
+    };
+    ws.onMessage((brut) => {
+      const [rejoint, ref, sujet, evenement, contenu] = JSON.parse(String(brut)) as [
+        string | null,
+        string,
+        string,
+        string,
+        { config?: { postgres_changes?: object[] } },
+      ];
+      const repondre = (reponse: object) =>
+        ws.send(
+          JSON.stringify([rejoint, ref, sujet, "phx_reply", { status: "ok", response: reponse }]),
+        );
+      if (evenement === "phx_join") {
+        const liaisons = (contenu.config?.postgres_changes ?? []).map((filtre, i) => ({
+          ...filtre,
+          id: i + 1,
+        }));
+        repondre({ postgres_changes: liaisons });
+        if (liaisons.length) {
+          quitter();
+          abonnee = { envoyer: (m) => ws.send(m), sujet, liaison: 1 };
+          abonnees.push(abonnee);
+        }
+      } else if (evenement === "phx_leave") {
+        quitter();
+        repondre({});
+      } else if (evenement === "heartbeat") {
+        repondre({});
+      }
+    });
+    ws.onClose(quitter);
+  });
   const membreDe = (email: string | undefined) => etat.membres.find((m) => m.email === email);
   let connectee: string | undefined;
 
@@ -272,6 +369,10 @@ export async function fauxSupabase(
         }
         if (methode === "DELETE") {
           etat.lignes = etat.lignes.filter((l) => !choisies.includes(l));
+          // Comme Realtime : toutes les pages ouvertes l'apprennent, celle qui supprime comprise.
+          for (const { id } of choisies) {
+            for (const a of abonnees) a.envoyer(messageRealtime(a, "DELETE", { id }));
+          }
           // `.delete().select("id")` : la base renvoie les lignes supprimées.
           if (requete.headers().prefer?.includes("return=representation")) {
             return route.fulfill({ json: choisies.map(({ id }) => ({ id })), headers: CORS });
@@ -282,6 +383,7 @@ export async function fauxSupabase(
               modifie_le: new Date().toISOString(),
               modifie_par: moi?.nom ?? connectee,
             });
+            for (const a of abonnees) a.envoyer(messageRealtime(a, "UPDATE", l));
           }
         }
         // `.select().single()` après une modification : la ligne telle que la base l'a gardée.

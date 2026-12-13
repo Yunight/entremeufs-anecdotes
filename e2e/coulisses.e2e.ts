@@ -562,3 +562,82 @@ test("chacun change son nom d'affichage et son adresse", async ({ page, context 
     { email: "zoe.b@exemple.fr", retour: new URL("/coulisses/", page.url()).href },
   ]);
 });
+
+test("temps réel : arrivées, changements et suppressions des autres, avec un encart", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  await expect(page.locator(".carte")).toHaveCount(4);
+  await expect.poll(() => supabase.direct.abonnees()).toBe(1);
+
+  // Un nouvel envoi de deux anecdotes : en tête de liste, avec « Nouveau ».
+  supabase.direct.ajouter(
+    ligne(10, { theme: "dates", texte: "Arrivée en direct", il_y_a: 0 }),
+    ligne(11, { theme: "voisins", texte: "Et une deuxième", il_y_a: 0.01 }),
+  );
+  await expect(page.locator(".carte").first()).toContainText("Arrivée en direct");
+  await expect(carte(page, "Arrivée en direct").locator(".carte-encart")).toHaveText("Nouveau");
+  await expect(carte(page, "Et une deuxième").locator(".carte-encart")).toHaveText("Nouveau");
+  await expect(page.locator("#compte-resultats")).toHaveText("6 anecdotes");
+  await expect(page.locator(".chiffre").first()).toContainText("6");
+  await expect(page.locator("#annonce-temps-reel")).toHaveText("2 nouvelles anecdotes");
+
+  // Une autre personne change un statut et une note : la carte suit, avec « Modifiée ».
+  const chat = carte(page, "Il est parti avec mon chat");
+  supabase.direct.modifier(QUELQUES[0].id, {
+    statut: "retenue",
+    note: "À lire vendredi",
+    modifie_le: new Date().toISOString(),
+    modifie_par: "Zoé",
+  });
+  await expect(chat).toHaveAttribute("data-statut", "retenue");
+  await expect(chat.locator(".carte-encart")).toHaveText("Modifiée");
+  await expect(chat.locator(".carte-modif")).toHaveText("Modifiée par Zoé");
+  await expect(chat.locator("textarea")).toHaveValue("À lire vendredi");
+
+  // Mes propres changements reviennent aussi par le temps réel : pas d'encart pour eux.
+  const batterie = carte(page, "Batterie à 3h du matin");
+  await batterie.getByRole("button", { name: "Écartée" }).click();
+  await expect(batterie).toHaveAttribute("data-statut", "ecartee");
+  await expect(batterie.locator(".carte-modif")).toHaveText("Modifiée par animatrice");
+  await page.waitForTimeout(300);
+  await expect(batterie.locator(".carte-encart")).toHaveCount(0);
+
+  // Une autre personne supprime : la carte s'en va.
+  supabase.direct.supprimer(QUELQUES[1].id);
+  await expect(carte(page, "Il est venu avec sa mère")).toHaveCount(0);
+  await expect(page.locator("#compte-resultats")).toHaveText("5 anecdotes");
+
+  // L'encart s'efface tout seul.
+  await expect(chat.locator(".carte-encart")).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("temps réel : une arrivée hors des filtres en cours ne s'affiche pas", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  await page.locator(".puce", { hasText: "Les exs de la muerte" }).click();
+  await expect(page.locator(".carte")).toHaveCount(2);
+  await expect.poll(() => supabase.direct.abonnees()).toBe(1);
+
+  supabase.direct.ajouter(
+    ligne(20, { theme: "dates", texte: "Pas un ex", il_y_a: 0 }),
+    ligne(21, { theme: "ex", texte: "Un ex de plus", il_y_a: 0 }),
+  );
+  await expect(carte(page, "Un ex de plus").locator(".carte-encart")).toHaveText("Nouveau");
+  await expect(carte(page, "Pas un ex")).toHaveCount(0);
+  await expect(page.locator("#compte-resultats")).toHaveText("3 anecdotes");
+});
+
+test("temps réel : la sortie coupe l'abonnement", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  await expect.poll(() => supabase.direct.abonnees()).toBe(1);
+  await ouvrirCompte(page);
+  await page.getByRole("button", { name: "Sortir" }).click();
+  await expect.poll(() => supabase.direct.abonnees()).toBe(0);
+});

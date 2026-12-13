@@ -1,3 +1,4 @@
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import "./coulisses.css";
 import { themes } from "../src/themes.ts";
 import {
@@ -380,6 +381,7 @@ async function modifier(
   }
   Object.assign(anecdote, changement);
   remplirCarte(carte, anecdote);
+  noterMonChangement(anecdote.id);
   // On relit la ligne : la base y a noté qui l'a modifiée.
   const { data, error } = await supabase
     .from("anecdotes")
@@ -438,6 +440,7 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
     return element;
   };
   carte.dataset.id = anecdote.id;
+  anecdoteDe.set(carte, anecdote);
   const theme = themes.find(({ slug }) => slug === anecdote.theme);
   const dessin = q<HTMLImageElement>(".carte-dessin");
   if (theme) dessin.src = new URL(`./vignettes/${theme.dessin}.webp`, import.meta.url).href;
@@ -557,6 +560,7 @@ const PAR_SUPPRESSION = 100;
 async function supprimer(ids: string[]): Promise<void> {
   const supprimees = new Set<string>();
   let panne = false;
+  for (const id of ids) noterMonChangement(id);
   for (let debut = 0; debut < ids.length; debut += PAR_SUPPRESSION) {
     const { data, error } = await supabase
       .from("anecdotes")
@@ -676,7 +680,15 @@ async function charger(suite = false): Promise<void> {
   if (!suite) liste.replaceChildren();
   liste.append(...anecdotes.map(creerCarte));
   chargees = debut + anecdotes.length;
-  const total = count ?? chargees;
+  totalResultats = count ?? chargees;
+  afficherTotal();
+  marquerTextesCoupes();
+}
+
+let totalResultats = 0;
+
+function afficherTotal(): void {
+  const total = totalResultats;
   compteResultats.textContent =
     total === 0
       ? "Aucune anecdote"
@@ -684,7 +696,6 @@ async function charger(suite = false): Promise<void> {
   vide.hidden = total !== 0;
   plus.hidden = chargees >= total;
   toutChoisir.hidden = total === 0;
-  marquerTextesCoupes();
 }
 
 plus.addEventListener("click", () => void charger(true));
@@ -745,6 +756,157 @@ trouver("selection-json").addEventListener("click", () => {
   );
 });
 
+// ---------- Temps réel ----------
+
+/** Les données derrière chaque carte affichée, pour la mettre à jour quand une autre la change. */
+const anecdoteDe = new WeakMap<Element, Anecdote>();
+const carteDe = (id: string) =>
+  liste.querySelector<HTMLElement>(`.carte[data-id="${CSS.escape(id)}"]`);
+
+/** Combien de temps l'encart « Nouveau » / « Modifiée » reste sur la carte. */
+const DUREE_ENCART = 8000;
+
+/**
+ * Anecdotes que je viens de modifier ou de supprimer : l'écho de mes propres changements revient
+ * par le temps réel, il ne faut pas l'afficher comme venant des autres.
+ */
+const mesChangements = new Map<string, number>();
+function noterMonChangement(id: string): void {
+  mesChangements.set(id, Date.now());
+}
+function vientDeMoi(id: string, modifiePar?: string | null): boolean {
+  const quand = mesChangements.get(id);
+  if (quand === undefined || Date.now() - quand > 10_000) return false;
+  return modifiePar === undefined || modifiePar === moi?.nom;
+}
+
+function poserEncart(carte: HTMLElement, texte: string): void {
+  carte.querySelector(".carte-encart")?.remove();
+  const encart = Object.assign(document.createElement("span"), {
+    className: "carte-encart",
+    textContent: texte,
+  });
+  carte.prepend(encart);
+  setTimeout(() => encart.remove(), DUREE_ENCART);
+}
+
+const annonce = trouver("annonce-temps-reel");
+function annoncer(message: string): void {
+  annonce.textContent = "";
+  // Un temps de pause : un lecteur d'écran relit le même message s'il revient.
+  setTimeout(() => (annonce.textContent = message), 50);
+}
+
+let statsPrevues: ReturnType<typeof setTimeout> | undefined;
+function chargerStatistiquesBientot(): void {
+  clearTimeout(statsPrevues);
+  statsPrevues = setTimeout(() => void chargerStatistiques(), 500);
+}
+
+/** Les arrivées groupées (un envoi = plusieurs anecdotes d'un coup) : une seule lecture. */
+let arrivees: string[] = [];
+let arriveesPrevues: ReturnType<typeof setTimeout> | undefined;
+
+function recevoirArrivee(id: string): void {
+  arrivees.push(id);
+  clearTimeout(arriveesPrevues);
+  arriveesPrevues = setTimeout(() => void afficherArrivees(), 400);
+}
+
+async function afficherArrivees(): Promise<void> {
+  const ids = arrivees;
+  arrivees = [];
+  chargerStatistiquesBientot();
+  const numero = generation;
+  const trouvees: Anecdote[] = [];
+  // La base dit lesquelles passent les filtres en cours (recherche comprise).
+  for (let debut = 0; debut < ids.length; debut += PAR_PAGE) {
+    const lot = supabase
+      .from("anecdotes")
+      .select(COLONNES)
+      .in("id", ids.slice(debut, debut + PAR_PAGE));
+    const { data, error } = await appliquerFiltres(lot, filtres);
+    if (error) return;
+    trouvees.push(...((data ?? []) as Anecdote[]));
+  }
+  // La liste a été rechargée entre-temps : elle les contient déjà.
+  if (numero !== generation) return;
+  const nouvelles = trouvees.filter(({ id }) => !carteDe(id));
+  if (!nouvelles.length) return;
+  totalResultats += nouvelles.length;
+  // En tête des plus récentes ; en fin de liste pour les plus anciennes d'abord, si on y est.
+  const enTete = filtres.tri === "recent";
+  if (enTete || chargees >= totalResultats - nouvelles.length) {
+    const cartes = nouvelles.map(creerCarte);
+    if (enTete) liste.prepend(...cartes);
+    else liste.append(...cartes);
+    chargees += cartes.length;
+    for (const carte of cartes) poserEncart(carte, "Nouveau");
+    marquerTextesCoupes();
+  }
+  afficherTotal();
+  annoncer(
+    nouvelles.length > 1 ? `${nouvelles.length} nouvelles anecdotes` : "Une nouvelle anecdote",
+  );
+}
+
+/** Seules les colonnes connues passent : le reste de la ligne n'a rien à faire à l'écran. */
+const CHAMPS = COLONNES.split(",").map((c) => c.trim()) as (keyof Anecdote)[];
+
+function recevoirModification(ligne: Partial<Anecdote>): void {
+  if (!ligne.id || vientDeMoi(ligne.id, ligne.modifie_par)) return;
+  chargerStatistiquesBientot();
+  const carte = carteDe(ligne.id);
+  const anecdote = carte && anecdoteDe.get(carte);
+  if (!carte || !anecdote) return;
+  for (const champ of CHAMPS) {
+    if (champ in ligne) Object.assign(anecdote, { [champ]: ligne[champ] });
+  }
+  remplirCarte(carte, anecdote);
+  // La note : pas sous les doigts de qui est en train de l'écrire.
+  const note = carte.querySelector("textarea");
+  if (note && document.activeElement !== note) note.value = anecdote.note ?? "";
+  poserEncart(carte, "Modifiée");
+  annoncer(`Anecdote modifiée par ${anecdote.modifie_par ?? "l'équipe"}`);
+}
+
+function recevoirSuppression(id: string | undefined): void {
+  if (!id || vientDeMoi(id)) return;
+  chargerStatistiquesBientot();
+  const carte = carteDe(id);
+  if (!carte) return;
+  carte.remove();
+  selection.delete(id);
+  afficherSelection();
+  chargees -= 1;
+  totalResultats -= 1;
+  afficherTotal();
+}
+
+let canal: RealtimeChannel | undefined;
+
+function ecouter(): void {
+  if (canal) return;
+  canal = supabase
+    .channel("coulisses-anecdotes")
+    .on<Anecdote>(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "anecdotes" },
+      (changement) => {
+        if (!ouvert) return;
+        if (changement.eventType === "INSERT") recevoirArrivee(changement.new.id);
+        else if (changement.eventType === "UPDATE") recevoirModification(changement.new);
+        else recevoirSuppression(changement.old.id);
+      },
+    )
+    .subscribe();
+}
+
+function arreterDEcouter(): void {
+  if (canal) void supabase.removeChannel(canal);
+  canal = undefined;
+}
+
 // ---------- Démarrage ----------
 
 let ouvert = false;
@@ -792,6 +954,7 @@ async function entrer(id: string, email: string): Promise<void> {
   if (ouvert) return;
   ouvert = true;
   afficherFiltres();
+  ecouter();
   await Promise.all([chargerStatistiques(), charger()]);
 }
 
@@ -802,6 +965,7 @@ supabase.auth.onAuthStateChange((evenement, session) => {
     if (!session?.user.email) {
       moi = undefined;
       ouvert = false;
+      arreterDEcouter();
       liste.replaceChildren();
       selection.clear();
       afficherSelection();

@@ -297,7 +297,7 @@ main {
 /* Toutes les cartes en blanc pour bien lire ; le statut se voit à la bande de couleur à gauche. */
 .carte {
   --couleur: var(--statut-nouvelle);
-  @apply flex min-w-0 flex-col gap-4 rounded-box border-2 border-l-[0.6rem] border-neutral bg-secondary p-4 shadow-[0.25rem_0.25rem_0_#141114] sm:p-5;
+  @apply relative flex min-w-0 flex-col gap-4 rounded-box border-2 border-l-[0.6rem] border-neutral bg-secondary p-4 shadow-[0.25rem_0.25rem_0_#141114] sm:p-5;
   border-left-color: var(--couleur);
 
   &[data-statut="retenue"] {
@@ -504,5 +504,44 @@ main {
   *::after {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
+  }
+}
+
+/* Arrivée ou changement en direct (une autre personne de l'équipe, ou un nouvel envoi) : un petit
+   encart en haut à droite, quelques secondes. */
+.carte-encart {
+  @apply pointer-events-none absolute -top-3 right-3 z-10 rounded-full border-2 border-neutral bg-accent px-2.5 py-0.5 text-xs font-bold text-accent-content uppercase shadow-[0.15rem_0.15rem_0_#141114];
+  animation:
+    encart-arrive 0.3s ease-out,
+    encart-part 0.6s ease-in 7.4s forwards;
+}
+
+@keyframes encart-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem) scale(0.8);
+  }
+}
+
+@keyframes encart-part {
+  to {
+    opacity: 0;
+  }
+}
+
+.carte:has(> .carte-encart) {
+  animation: carte-surlignee 1.6s ease-out;
+}
+
+@keyframes carte-surlignee {
+  from {
+    box-shadow: 0 0 0 0.35rem var(--color-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carte-encart,
+  .carte:has(> .carte-encart) {
+    animation: none;
   }
 }

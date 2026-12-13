@@ -84,6 +84,10 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
 
 - Connexion par un lien magique reçu par e-mail : pas de mot de passe. Seules les adresses
   inscrites par l'équipe reçoivent un lien, et la page répond pareil pour une adresse inconnue.
+- En direct, à plusieurs sur la page (Supabase Realtime, sous les mêmes règles RLS) : une
+  anecdote qui arrive apparaît en tête avec un encart « Nouveau » quelques secondes, si elle passe
+  les filtres en cours ; un changement fait par une autre personne met la carte à jour avec
+  « Modifiée » ; une suppression la retire. Ses propres changements n'ont pas d'encart.
 - En haut, les chiffres (toutes, nouvelles, retenues, lues à l'antenne) : un clic filtre.
 - Filtres : thèmes (plusieurs à la fois, avec leur nombre), recherche en français sans tenir compte
   des accents ni du pluriel (« ete » trouve « été »), statut, favorites, période, ordre. Ils sont
