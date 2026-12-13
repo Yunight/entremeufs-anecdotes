@@ -211,7 +211,7 @@ const puces = themes.map(({ slug, titre, dessin }) => {
     value: slug,
   });
   const image = Object.assign(document.createElement("img"), {
-    src: new URL(`../src/dessins/${dessin}.webp`, import.meta.url).href,
+    src: new URL(`./vignettes/${dessin}.webp`, import.meta.url).href,
     alt: "",
     width: 32,
     height: 32,
@@ -433,7 +433,7 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
   carte.dataset.id = anecdote.id;
   const theme = themes.find(({ slug }) => slug === anecdote.theme);
   const dessin = q<HTMLImageElement>(".carte-dessin");
-  if (theme) dessin.src = new URL(`../src/dessins/${theme.dessin}.webp`, import.meta.url).href;
+  if (theme) dessin.src = new URL(`./vignettes/${theme.dessin}.webp`, import.meta.url).href;
   else dessin.remove();
   q(".carte-theme").textContent = titreTheme(anecdote.theme);
   const date = q<HTMLTimeElement>(".carte-date");
@@ -742,6 +742,20 @@ trouver("selection-json").addEventListener("click", () => {
 
 let ouvert = false;
 
+/**
+ * Au chargement, Supabase annonce la session deux fois de suite (INITIAL_SESSION puis SIGNED_IN) :
+ * une seule lecture pour les deux.
+ */
+let entreeEnCours: { id: string; promesse: Promise<void> } | undefined;
+function entrerUneFois(id: string, email: string): Promise<void> {
+  if (entreeEnCours?.id === id) return entreeEnCours.promesse;
+  const promesse = entrer(id, email).finally(() => {
+    if (entreeEnCours?.promesse === promesse) entreeEnCours = undefined;
+  });
+  entreeEnCours = { id, promesse };
+  return promesse;
+}
+
 async function entrer(id: string, email: string): Promise<void> {
   // Sa ligne dans l'équipe : absente pour qui n'en fait pas partie (la base ne montre rien).
   const { data, error } = await supabase
@@ -790,6 +804,6 @@ supabase.auth.onAuthStateChange((evenement, session) => {
       return;
     }
     // USER_UPDATED : l'adresse a peut-être changé, on relit sa ligne.
-    void entrer(session.user.id, session.user.email);
+    void entrerUneFois(session.user.id, session.user.email);
   });
 });

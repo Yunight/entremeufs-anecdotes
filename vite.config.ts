@@ -99,6 +99,8 @@ export default defineConfig(({ mode }) => {
   return {
     base: "/",
     build: {
+      // Les images restent des fichiers (mis en cache) plutôt que d'alourdir le JavaScript.
+      assetsInlineLimit: (fichier: string) => (fichier.endsWith(".webp") ? false : undefined),
       rollupOptions: {
         input: { index: resolve("index.html"), coulisses: resolve("coulisses/index.html") },
       },
