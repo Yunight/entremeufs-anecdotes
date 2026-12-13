@@ -230,7 +230,10 @@ const puces = themes.map(({ slug, titre, dessin }) => {
   nombre.className = "puce-nombre";
   label.append(case_, image, nom, nombre);
   trouver("themes").append(label);
-  return { slug, case_, nombre };
+  // L'état choisi passe par un attribut (et non `:has(:checked)` en CSS) : visible sur tous les
+  // téléphones, même ceux dont le navigateur ne connaît pas `:has`.
+  case_.addEventListener("change", () => label.toggleAttribute("data-choisie", case_.checked));
+  return { slug, label, case_, nombre };
 });
 
 /** Remplit le formulaire de filtres depuis l'état. */
@@ -242,7 +245,10 @@ function afficherFiltres(): void {
   (champs.namedItem("du") as HTMLInputElement).value = filtres.du;
   (champs.namedItem("au") as HTMLInputElement).value = filtres.au;
   (champs.namedItem("tri") as HTMLSelectElement).value = filtres.tri;
-  for (const { slug, case_ } of puces) case_.checked = filtres.themes.includes(slug);
+  for (const { slug, label, case_ } of puces) {
+    case_.checked = filtres.themes.includes(slug);
+    label.toggleAttribute("data-choisie", case_.checked);
+  }
   reinitialiser.hidden = !filtresActifs(filtres);
   envoiActif.hidden = !filtres.envoi;
   personneActif.hidden = !filtres.personne;

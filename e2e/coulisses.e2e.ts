@@ -107,6 +107,8 @@ test("filtrer par thème, statut, favorites, recherche : l'adresse suit", async 
 
   await page.locator(".puce", { hasText: "Les pires dates" }).click();
   await expect(page.locator("#compte-resultats")).toHaveText("3 anecdotes");
+  // Les thèmes choisis se voient à leur contour.
+  await expect(page.locator(".puce[data-choisie]")).toHaveText([/Les exs/, /Les pires dates/]);
 
   await page.getByRole("checkbox", { name: "Favorites" }).check();
   await expect(page.locator(".carte")).toHaveCount(1);
@@ -115,6 +117,7 @@ test("filtrer par thème, statut, favorites, recherche : l'adresse suit", async 
   await page.getByRole("button", { name: "Tout réafficher" }).click();
   await expect(page.locator(".carte")).toHaveCount(4);
   await expect(page.getByRole("checkbox", { name: "Favorites" })).not.toBeChecked();
+  await expect(page.locator(".puce[data-choisie]")).toHaveCount(0);
 
   // Recherche sans accents.
   await page.getByLabel("Chercher dans les anecdotes").fill("ete");
