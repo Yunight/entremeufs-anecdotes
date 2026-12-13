@@ -1,22 +1,16 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { attendreRienQuiDeborde, expect, test } from "./outils.ts";
-import {
-  CODE,
-  EQUIPE,
-  fauxSupabase,
-  type Ligne,
-  ligne,
-  membre,
-  retourDuLien,
-} from "./faux-supabase.ts";
+import { EQUIPE, fauxSupabase, type Ligne, ligne, membre, retourDuLien } from "./faux-supabase.ts";
 
 async function entrer(page: Page, email = EQUIPE) {
   await page.goto("/coulisses/");
   await page.getByLabel("Ton adresse e-mail").fill(email);
-  await page.getByRole("button", { name: "Recevoir mon code" }).click();
-  await page.getByLabel("Code reçu par e-mail").fill(CODE);
-  await page.getByRole("button", { name: "Entrer" }).click();
+  await page.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
+  await expect(page.locator("#lien-envoye-texte")).toBeVisible();
+  // Le clic dans l'e-mail : un nouveau chargement de la page, la session dans l'ancre.
+  await page.goto("about:blank");
+  await page.goto(`/coulisses/${retourDuLien(email)}`);
 }
 
 /** Ouvre le menu du compte (en haut à droite) : Mon profil, Sortir. */
@@ -33,50 +27,51 @@ const QUELQUES: Ligne[] = [
   ligne(4, { theme: "ex", texte: '=HYPERLINK("http://piege")' }),
 ];
 
-test("connexion par code : la porte, puis le tableau", async ({ page, context }) => {
+test("connexion par lien magique : la porte, l'e-mail, puis le tableau", async ({
+  page,
+  context,
+}) => {
   const supabase = await fauxSupabase(context, QUELQUES);
   await page.goto("/coulisses/");
   await expect(page.getByRole("heading", { name: "Réservé à l'équipe" })).toBeVisible();
+  // Plus de champ de code : seulement le lien.
+  await expect(page.getByLabel(/code/i)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Recevoir mon code" }).click();
+  await page.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
   await expect(page.getByRole("alert")).toHaveText("Écris une adresse e-mail valide.");
 
   await page.getByLabel("Ton adresse e-mail").fill(" Animatrice@Exemple.fr ");
-  await page.getByRole("button", { name: "Recevoir mon code" }).click();
-  await expect(page.getByLabel("Code reçu par e-mail")).toBeFocused();
-  expect(supabase.codesDemandes).toEqual([EQUIPE]);
-
-  await page.getByLabel("Code reçu par e-mail").fill("000000");
-  await page.getByRole("button", { name: "Entrer" }).click();
-  await expect(page.getByRole("alert")).toContainText("Code incorrect");
-
-  await page.getByLabel("Code reçu par e-mail").fill(CODE);
-  await page.getByRole("button", { name: "Entrer" }).click();
-  await expect(page.locator("#compte-resultats")).toHaveText("4 anecdotes");
-  await expect(page.locator("#compte-nom")).toHaveText("animatrice");
-  await expect(page.locator(".chiffre").first()).toContainText("4");
-
-  // La session tient au rechargement, la sortie ramène à la porte.
-  await page.reload();
-  await expect(page.locator("#compte-resultats")).toHaveText("4 anecdotes");
-  await ouvrirCompte(page);
-  await page.getByRole("button", { name: "Sortir" }).click();
-  await expect(page.getByRole("heading", { name: "Réservé à l'équipe" })).toBeVisible();
-});
-
-test("connexion par le lien de l'e-mail, même sans code", async ({ page, context }) => {
-  const supabase = await fauxSupabase(context, QUELQUES);
-  await page.goto("/coulisses/");
-  await page.getByLabel("Ton adresse e-mail").fill(EQUIPE);
-  await page.getByRole("button", { name: "Recevoir mon code" }).click();
-  await expect(page.locator("#code-envoye")).toContainText("clique sur son lien");
+  await page.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
+  await expect(page.locator("#lien-envoye-texte")).toContainText(
+    "Si animatrice@exemple.fr fait partie de l'équipe, un e-mail vient de partir.",
+  );
+  await expect(page.locator("#lien-envoye-texte")).toBeFocused();
+  expect(supabase.liensDemandes).toEqual([EQUIPE]);
   expect(supabase.redirections).toEqual([new URL("/coulisses/", page.url()).href]);
+
+  // Renvoyer : un deuxième e-mail, puis le bouton attend une minute.
+  await page.getByRole("button", { name: "Renvoyer le lien" }).click();
+  await expect(page.getByRole("button", { name: "Lien renvoyé" })).toBeDisabled();
+  expect(supabase.liensDemandes).toEqual([EQUIPE, EQUIPE]);
+
+  // Changer d'adresse ramène au champ.
+  await page.getByRole("button", { name: "Changer d'adresse" }).click();
+  await expect(page.getByLabel("Ton adresse e-mail")).toBeFocused();
 
   // Le lien, ouvert dans un autre onglet : la session arrive dans l'ancre, qui disparaît aussitôt.
   const autre = await context.newPage();
   await autre.goto(`/coulisses/${retourDuLien(EQUIPE)}`);
   await expect(autre.locator("#compte-resultats")).toHaveText("4 anecdotes");
+  await expect(autre.locator("#compte-nom")).toHaveText("animatrice");
+  await expect(autre.locator(".chiffre").first()).toContainText("4");
   await expect(autre).not.toHaveURL(/access_token/);
+
+  // La session tient au rechargement, la sortie ramène à la porte.
+  await autre.reload();
+  await expect(autre.locator("#compte-resultats")).toHaveText("4 anecdotes");
+  await ouvrirCompte(autre);
+  await autre.getByRole("button", { name: "Sortir" }).click();
+  await expect(autre.getByRole("heading", { name: "Réservé à l'équipe" })).toBeVisible();
 });
 
 test("un lien expiré ramène à la porte avec un message", async ({ page, context }) => {

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { CODE, EQUIPE, fauxSupabase, ligne } from "./faux-supabase.ts";
+import { EQUIPE, fauxSupabase, ligne, retourDuLien } from "./faux-supabase.ts";
 import { expect, EXS, ouvrir, test } from "./outils.ts";
 
 /** Vérification automatique d'accessibilité (contrastes, noms des boutons, structure…). */
@@ -47,6 +47,11 @@ test("les coulisses : la porte d'entrée", async ({ page, context }) => {
   await page.goto("/coulisses/");
   await expect(page.getByLabel("Ton adresse e-mail")).toBeVisible();
   await verifier(page);
+  // Puis l'écran « lien envoyé ».
+  await page.getByLabel("Ton adresse e-mail").fill(EQUIPE);
+  await page.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
+  await expect(page.locator("#lien-envoye-texte")).toBeVisible();
+  await verifier(page);
 });
 
 test("les coulisses : le tableau, avec chaque statut", async ({ page, context }) => {
@@ -56,22 +61,17 @@ test("les coulisses : le tableau, avec chaque statut", async ({ page, context })
     ligne(3, { statut: "lue", theme: "voisins" }),
     ligne(4, { statut: "ecartee", theme: "evjf" }),
   ]);
-  await page.goto("/coulisses/");
-  await page.getByLabel("Ton adresse e-mail").fill(EQUIPE);
-  await page.getByRole("button", { name: "Recevoir mon code" }).click();
-  await page.getByLabel("Code reçu par e-mail").fill(CODE);
-  await page.getByRole("button", { name: "Entrer" }).click();
+  // Entrée par le lien de l'e-mail (la porte est vérifiée plus haut).
+  await page.goto(`/coulisses/${retourDuLien(EQUIPE)}`);
   await expect(page.locator(".carte")).toHaveCount(4);
   await verifier(page);
 });
 
 test("les coulisses : l'équipe et le profil", async ({ page, context }) => {
   await fauxSupabase(context, [], [EQUIPE, "editrice@exemple.fr"]);
-  await page.goto("/coulisses/#equipe");
-  await page.getByLabel("Ton adresse e-mail").fill(EQUIPE);
-  await page.getByRole("button", { name: "Recevoir mon code" }).click();
-  await page.getByLabel("Code reçu par e-mail").fill(CODE);
-  await page.getByRole("button", { name: "Entrer" }).click();
+  await page.goto(`/coulisses/${retourDuLien(EQUIPE)}`);
+  await expect(page.locator("#compte-nom")).toHaveText("animatrice");
+  await page.getByRole("link", { name: "Équipe" }).click();
   await expect(page.locator(".membre")).toHaveCount(2);
   await verifier(page);
   await page.goto("/coulisses/#profil");

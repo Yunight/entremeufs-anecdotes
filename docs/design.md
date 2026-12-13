@@ -22,7 +22,7 @@ téléphone, depuis le lien de la bio Instagram.
 
 ```
 téléphone ──POST /api/anecdotes──▶ fonction Vercel ──clé secrète──▶ Supabase (deposer_anecdotes)
-coulisses ──connexion par code──▶ Supabase Auth ──règles RLS──▶ lecture, tri, notes, export
+coulisses ──lien magique──▶ Supabase Auth ──règles RLS──▶ lecture, tri, notes, export
 Vercel Cron (chaque jour) ──▶ /api/reveil ──▶ une requête à la base : le projet ne se met pas en pause
 ```
 
@@ -82,8 +82,8 @@ Vercel Cron (chaque jour) ──▶ /api/reveil ──▶ une requête à la bas
 
 Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de recherche.
 
-- Connexion par un code reçu par e-mail : pas de mot de passe. Seules les adresses inscrites par
-  l'équipe reçoivent un code, et la page répond pareil pour une adresse inconnue.
+- Connexion par un lien magique reçu par e-mail : pas de mot de passe. Seules les adresses
+  inscrites par l'équipe reçoivent un lien, et la page répond pareil pour une adresse inconnue.
 - En haut, les chiffres (toutes, nouvelles, retenues, lues à l'antenne) : un clic filtre.
 - Filtres : thèmes (plusieurs à la fois, avec leur nombre), recherche en français sans tenir compte
   des accents ni du pluriel (« ete » trouve « été »), statut, favorites, période, ordre. Ils sont

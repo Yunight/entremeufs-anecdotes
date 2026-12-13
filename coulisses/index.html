@@ -42,7 +42,8 @@
         <span class="loading loading-dots loading-lg" aria-label="Chargement"></span>
       </p>
 
-      <!-- Connexion par code reçu par e-mail : pas de mot de passe à retenir ni à se faire voler. -->
+      <!-- Connexion par un lien magique reçu par e-mail : pas de mot de passe à retenir ni à se
+           faire voler. -->
       <section id="connexion" class="porte" aria-labelledby="connexion-titre" hidden>
         <img src="/src/dessins/trompe.webp" alt="" width="160" loading="lazy" />
         <h1 id="connexion-titre">Réservé à l'équipe</h1>
@@ -57,27 +58,21 @@
               required
             />
           </label>
-          <button class="btn btn-neutral btn-lg w-full">Recevoir mon code</button>
+          <button class="btn btn-neutral btn-lg w-full">Recevoir mon lien de connexion</button>
         </form>
-        <form id="form-code" novalidate hidden>
-          <p id="code-envoye"></p>
-          <label class="porte-champ">
-            <span>Code reçu par e-mail</span>
-            <input
-              id="code"
-              class="input input-lg w-full text-center tracking-[0.4em]"
-              inputmode="numeric"
-              autocomplete="one-time-code"
-              pattern="[0-9]{6,10}"
-              maxlength="10"
-              required
-            />
-          </label>
-          <button class="btn btn-neutral btn-lg w-full">Entrer</button>
+        <div id="lien-envoye" class="porte-envoye" hidden>
+          <p id="lien-envoye-texte" tabindex="-1"></p>
+          <ul class="porte-conseils">
+            <li>Le lien ne sert qu'une fois et expire vite.</li>
+            <li>Rien reçu ? Regarde dans les spams.</li>
+          </ul>
+          <button id="renvoyer" class="btn btn-neutral w-full" type="button">
+            Renvoyer le lien
+          </button>
           <button id="autre-email" class="btn btn-ghost w-full" type="button">
             Changer d'adresse
           </button>
-        </form>
+        </div>
         <p id="erreur-connexion" class="alert alert-error" role="alert" hidden></p>
       </section>
 

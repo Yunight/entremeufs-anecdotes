@@ -20,8 +20,6 @@ export type Ligne = {
   modifie_par: string | null;
 };
 
-export const CODE = "123456";
-
 /** Comme Supabase : le navigateur a le droit de lire le nombre total d'anecdotes. */
 const CORS = {
   "access-control-allow-origin": "*",
@@ -130,7 +128,7 @@ function garder(ligne: Ligne, colonne: string, filtre: string): boolean {
 export type FauxSupabase = {
   lignes: Ligne[];
   /** Adresses qui ont demandé un code. */
-  codesDemandes: string[];
+  liensDemandes: string[];
   /** Pages où le lien de l'e-mail doit ramener. */
   redirections: (string | null)[];
   /** Filtres reçus par la dernière lecture des anecdotes. */
@@ -157,7 +155,7 @@ export async function fauxSupabase(
   const etat: FauxSupabase = {
     // Copie : un test qui modifie une anecdote ne change pas celles des tests suivants.
     lignes: lignes.map((l) => ({ ...l })),
-    codesDemandes: [],
+    liensDemandes: [],
     redirections: [],
     derniereLecture: undefined,
     panneAuProchainChangement: false,
@@ -177,23 +175,12 @@ export async function fauxSupabase(
     const methode = requete.method();
 
     if (chemin === "/auth/v1/otp") {
-      etat.codesDemandes.push((requete.postDataJSON() as { email: string }).email);
+      etat.liensDemandes.push((requete.postDataJSON() as { email: string }).email);
       etat.redirections.push(url.searchParams.get("redirect_to"));
       return route.fulfill({ json: {} });
     }
-    if (chemin === "/auth/v1/verify") {
-      const { email, token } = requete.postDataJSON() as { email: string; token: string };
-      if (token !== CODE) {
-        return route.fulfill({
-          status: 403,
-          json: { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" },
-        });
-      }
-      connectee = email;
-      return route.fulfill({ json: session(email) });
-    }
     if (chemin === "/auth/v1/user") {
-      // Arrivée par le lien de l'e-mail : la session vient du jeton, pas d'un code vérifié ici.
+      // Arrivée par le lien de l'e-mail : la session vient du jeton de l'ancre.
       const jeton = requete.headers()["authorization"]?.split(" ")[1]?.split(".")[1];
       if (!connectee && jeton) {
         connectee = (JSON.parse(Buffer.from(jeton, "base64url").toString()) as { email: string })

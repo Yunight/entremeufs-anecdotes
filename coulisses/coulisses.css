@@ -169,6 +169,18 @@ main {
   }
 }
 
+.porte-envoye {
+  @apply flex flex-col gap-3;
+
+  > p {
+    @apply text-lg outline-none;
+  }
+}
+
+.porte-conseils {
+  @apply list-inside list-disc text-left text-sm;
+}
+
 .porte-champ {
   @apply flex flex-col gap-1 text-left;
 

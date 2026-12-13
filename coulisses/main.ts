@@ -36,9 +36,8 @@ const refus = trouver("refus");
 const tableau = trouver("tableau");
 const compte = trouver("compte");
 const formEmail = trouver<HTMLFormElement>("form-email");
-const formCode = trouver<HTMLFormElement>("form-code");
+const lienEnvoye = trouver("lien-envoye");
 const champEmail = trouver<HTMLInputElement>("email");
-const champCode = trouver<HTMLInputElement>("code");
 const erreurConnexion = trouver("erreur-connexion");
 const formFiltres = trouver<HTMLFormElement>("filtres");
 const liste = trouver<HTMLOListElement>("liste");
@@ -132,6 +131,32 @@ function signaler(zone: HTMLElement, message: string): void {
 
 // ---------- Connexion ----------
 
+/** Demande un lien magique à Supabase. Renvoie faux (avec un message) si c'est impossible. */
+async function envoyerLien(email: string): Promise<boolean> {
+  // `shouldCreateUser: false` : seules les adresses déjà inscrites par l'équipe reçoivent un lien.
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, emailRedirectTo: `${location.origin}/coulisses/` },
+  });
+  // Même réponse que l'adresse existe ou non : la page ne dit pas qui fait partie de l'équipe.
+  if (error?.status === 429) {
+    signaler(
+      erreurConnexion,
+      "Trop de liens demandés : attends un peu, ou utilise le dernier lien reçu.",
+    );
+    return false;
+  }
+  if (error && error.status !== 400 && error.status !== 422) {
+    signaler(
+      erreurConnexion,
+      "Impossible d'envoyer le lien pour l'instant. Réessaie dans une minute.",
+    );
+    return false;
+  }
+  signaler(erreurConnexion, "");
+  return true;
+}
+
 formEmail.addEventListener("submit", async (evenement) => {
   evenement.preventDefault();
   const email = champEmail.value.trim().toLowerCase();
@@ -141,53 +166,25 @@ formEmail.addEventListener("submit", async (evenement) => {
     return;
   }
   signaler(erreurConnexion, "");
-  // `shouldCreateUser: false` : seules les adresses déjà inscrites par l'équipe reçoivent un code.
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { shouldCreateUser: false, emailRedirectTo: `${location.origin}/coulisses/` },
-  });
-  // Même réponse que l'adresse existe ou non : la page ne dit pas qui fait partie de l'équipe.
-  if (error?.status === 429) {
-    signaler(
-      erreurConnexion,
-      "Trop de codes demandés : réessaie dans une heure, ou utilise le dernier code reçu.",
-    );
-    return;
-  }
-  if (error && error.status !== 400 && error.status !== 422) {
-    signaler(
-      erreurConnexion,
-      "Impossible d'envoyer le code pour l'instant. Réessaie dans une minute.",
-    );
-    return;
-  }
+  if (!(await envoyerLien(email))) return;
   formEmail.hidden = true;
-  formCode.hidden = false;
-  trouver("code-envoye").textContent =
-    `Si ${email} fait partie de l'équipe, un e-mail vient de partir : clique sur son lien, ou entre ici le code qu'il contient.`;
-  champCode.focus();
+  lienEnvoye.hidden = false;
+  const texte = trouver("lien-envoye-texte");
+  texte.textContent = `Si ${email} fait partie de l'équipe, un e-mail vient de partir. Clique sur le lien qu’il contient pour entrer.`;
+  texte.focus();
 });
 
-formCode.addEventListener("submit", async (evenement) => {
-  evenement.preventDefault();
-  const token = champCode.value.replace(/\s/g, "");
-  if (!/^\d{6,10}$/.test(token)) {
-    signaler(erreurConnexion, "Le code fait 6 chiffres.");
-    champCode.focus();
-    return;
+const renvoyer = trouver<HTMLButtonElement>("renvoyer");
+renvoyer.addEventListener("click", async () => {
+  renvoyer.disabled = true;
+  if (await envoyerLien(champEmail.value.trim().toLowerCase())) {
+    renvoyer.textContent = "Lien renvoyé";
   }
-  const { error } = await supabase.auth.verifyOtp({
-    email: champEmail.value.trim().toLowerCase(),
-    token,
-    type: "email",
-  });
-  if (error) {
-    signaler(erreurConnexion, "Code incorrect ou expiré. Vérifie-le ou demande-en un autre.");
-    champCode.select();
-    return;
-  }
-  signaler(erreurConnexion, "");
-  champCode.value = "";
+  // Une minute d'attente avant un autre envoi : la limite de Supabase.
+  setTimeout(() => {
+    renvoyer.disabled = false;
+    renvoyer.textContent = "Renvoyer le lien";
+  }, 60_000);
 });
 
 // Lien expiré ou déjà utilisé : Supabase revient avec l'erreur dans l'ancre de l'adresse.
@@ -198,7 +195,7 @@ if (retour.has("error")) {
 }
 
 trouver("autre-email").addEventListener("click", () => {
-  formCode.hidden = true;
+  lienEnvoye.hidden = true;
   formEmail.hidden = false;
   signaler(erreurConnexion, "");
   champEmail.focus();
@@ -808,7 +805,7 @@ supabase.auth.onAuthStateChange((evenement, session) => {
       liste.replaceChildren();
       selection.clear();
       afficherSelection();
-      formCode.hidden = true;
+      lienEnvoye.hidden = true;
       formEmail.hidden = false;
       montrer("connexion");
       return;

@@ -31,15 +31,16 @@ e2e/            tests dans de vrais navigateurs
 4. **Authentication → URL Configuration** : _Site URL_ = `https://<ton-site>.vercel.app/coulisses/`,
    et ajouter la même adresse dans _Redirect URLs_. C'est là que ramène le lien de l'e-mail de
    connexion : il suffit de cliquer dessus.
-   Facultatif, avec un SMTP à soi (Resend, Brevo…) : **Authentication → Emails → Magic Link** permet
-   alors d'ajouter aussi un code à 6 chiffres, pratique pour ouvrir le mail sur un autre appareil :
+   La connexion se fait uniquement par ce lien magique (pas de code à recopier). Facultatif, avec
+   un SMTP à soi (Resend, Brevo…) : **Authentication → Emails → Magic Link** permet de mettre
+   l'e-mail en français :
    ```html
-   <h2>Ton code pour les coulisses</h2>
-   <p style="font-size:2rem;letter-spacing:.3em"><strong>{{ .Token }}</strong></p>
-   <p><a href="{{ .ConfirmationURL }}">Ou entre directement</a></p>
+   <h2>Les coulisses d'Entre Meufs</h2>
+   <p><a href="{{ .ConfirmationURL }}">Entrer dans les coulisses</a></p>
+   <p>Ce lien ne sert qu'une fois et expire vite.</p>
    ```
-   Sans SMTP à soi, les modèles ne sont pas modifiables et Supabase n'envoie que quelques mails
-   par heure : assez pour une petite équipe.
+   Sans SMTP à soi, les modèles ne sont pas modifiables (l'e-mail reste en anglais, « Sign in ») et
+   Supabase n'envoie que quelques mails par heure : assez pour une petite équipe.
 5. La première admin (les suivantes s'ajoutent depuis la page **Équipe** des coulisses) :
    - **Authentication → Users → Add user → Create new user** avec son adresse (sans mot de passe,
      « Auto confirm » coché) ;
