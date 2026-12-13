@@ -27,7 +27,7 @@ Vercel Cron (chaque jour) ──▶ /api/reveil ──▶ une requête à la bas
 ```
 
 - Le public ne parle jamais à la base : seule la fonction Vercel (`serveur/depot.ts`) connaît la clé
-  secrète. Elle vérifie l'envoi (thèmes connus, 1 à 10 000 signes), refuse les autres sites, et
+  secrète. Elle vérifie l'envoi (thèmes connus, 1 à 30 000 signes), refuse les autres sites, et
   limite à 5 envois par adresse en 10 minutes.
 - Cette limite garde une empreinte de l'adresse IP (HMAC avec un sel, changée chaque jour), jamais
   l'adresse, dans une table sans lien avec les anecdotes, effacée au bout d'un jour.
@@ -41,7 +41,8 @@ Vercel Cron (chaque jour) ──▶ /api/reveil ──▶ une requête à la bas
 - Rien n'est obligatoire, mais il faut au moins une anecdote pour envoyer.
 - États prévus : champ vide (l'erreur s'affiche sous le champ), envoi en cours, panne réseau ou
   refus du serveur, avec son message (le texte est conservé), merci.
-- 10 000 signes au plus par anecdote : le champ s'arrête là.
+- 30 000 signes au plus par anecdote : le champ s'arrête là. Les vraies réponses du Google Form
+  vont jusqu'à 16 000 (médiane 1 700), d'où la marge.
 - Le texte en cours est gardé sur l'appareil (`localStorage`), car l'alerte « tu quittes la page » ne
   marche pas sur iPhone. Pour rester discret sur un téléphone partagé, il est effacé à l'envoi ou
   avec « Tout effacer », et n'est jamais réaffiché après 24 h.

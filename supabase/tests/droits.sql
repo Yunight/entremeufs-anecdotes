@@ -37,10 +37,20 @@ select pg_temp.refuse('[{"theme":"inconnu","texte":"x"}]', 'PT400');
 select pg_temp.refuse('[{"theme":"voyage","texte":"x"}]', 'PT400');
 select pg_temp.refuse('[{"theme":"ex","texte":"   "}]', 'PT400');
 select pg_temp.refuse('[{"theme":"ex","texte":42}]', 'PT400');
-select pg_temp.refuse(jsonb_build_array(jsonb_build_object('theme','ex','texte',repeat('a',10001))), 'PT400');
+select pg_temp.refuse(jsonb_build_array(jsonb_build_object('theme','ex','texte',repeat('a',30001))), 'PT400');
 select pg_temp.refuse('[]', 'PT400');
 select pg_temp.refuse('{"theme":"ex","texte":"x"}', 'PT400');
 update public.themes set actif = true where slug = 'voyage';
+
+-- Une très longue histoire (30 000 signes) passe.
+set role service_role;
+select public.deposer_anecdotes('ip-long', jsonb_build_array(jsonb_build_object('theme','coeur','texte',repeat('a',30000))));
+reset role;
+do $$ begin
+  assert (select char_length(texte) from public.anecdotes where theme = 'coeur') = 30000, 'histoire de 30 000 signes gardée';
+end $$;
+delete from public.anecdotes where theme = 'coeur';
+delete from public.envois_recents where empreinte = 'ip-long';
 
 -- Limite : 5 envois par adresse en 10 minutes, les autres adresses passent.
 select public.deposer_anecdotes('ip-2', '[{"theme":"ex","texte":"x"}]') from generate_series(1, 5);

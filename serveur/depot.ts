@@ -17,8 +17,11 @@ export type Reglages = {
 
 export type Anecdote = { theme: string; texte: string };
 
-/** Au-delà, le corps n'est même pas lu : dix anecdotes de 10 000 signes tiennent largement. */
-const CORPS_MAX = 300_000;
+/**
+ * Au-delà, le corps n'est même pas lu. Dix anecdotes de 30 000 signes, accents et émojis compris
+ * (jusqu'à 3 ou 4 octets par signe), tiennent dans 1,2 Mo ; Vercel accepte jusqu'à 4,5 Mo.
+ */
+const CORPS_MAX = 1_200_000;
 const DELAI_MAX_MS = 10_000;
 const SLUGS = new Set(themes.map(({ slug }) => slug));
 

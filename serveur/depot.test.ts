@@ -78,7 +78,7 @@ test.each([
   ],
   ["texte vide", { anecdotes: [{ theme: "ex", texte: "  \n " }] }],
   ["texte pas une chaîne", { anecdotes: [{ theme: "ex", texte: 42 }] }],
-  ["texte trop long", { anecdotes: [{ theme: "ex", texte: "a".repeat(10_001) }] }],
+  ["texte trop long", { anecdotes: [{ theme: "ex", texte: "a".repeat(30_001) }] }],
   ["anecdote nulle", { anecdotes: [null] }],
 ])("refuse un envoi mal formé : %s", async (_, corps) => {
   const appeler = supabase();
@@ -88,8 +88,8 @@ test.each([
   expect(appeler).not.toHaveBeenCalled();
 });
 
-test("accepte exactement 10 000 signes et une anecdote par thème", () => {
-  expect(lireAnecdotes({ anecdotes: [{ theme: "ex", texte: "a".repeat(10_000) }] })).toHaveLength(
+test("accepte exactement 30 000 signes et une anecdote par thème", () => {
+  expect(lireAnecdotes({ anecdotes: [{ theme: "ex", texte: "a".repeat(30_000) }] })).toHaveLength(
     1,
   );
 });
@@ -100,7 +100,7 @@ test("refuse le JSON cassé, un autre type de contenu, un corps énorme", async 
   expect(
     (await deposer(requete(BON, { "content-type": "text/plain" }), REGLAGES, appeler)).status,
   ).toBe(415);
-  const enorme = { anecdotes: [{ theme: "ex", texte: "a".repeat(400_000) }] };
+  const enorme = { anecdotes: [{ theme: "ex", texte: "a".repeat(1_300_000) }] };
   expect((await deposer(requete(enorme), REGLAGES, appeler)).status).toBe(413);
   expect(appeler).not.toHaveBeenCalled();
 });
