@@ -130,6 +130,29 @@ function signaler(zone: HTMLElement, message: string): void {
   zone.hidden = message === "";
 }
 
+/**
+ * Rejoue une petite animation CSS (classe `joue-…`), même si elle tourne déjà. Avec « réduire les
+ * animations », le CSS les coupe : seul l'état final compte.
+ */
+function jouer(element: Element, classe: string, duree = 700): void {
+  element.classList.remove(classe);
+  // Lire la taille force le navigateur à repartir de zéro : l'animation rejoue.
+  (element as HTMLElement).getBoundingClientRect();
+  element.classList.add(classe);
+  setTimeout(() => element.classList.remove(classe), duree);
+}
+
+/** La carte s'efface (fondu, puis se replie) avant de quitter la liste. */
+function fairePartir(carte: HTMLElement): Promise<void> {
+  carte.classList.add("s-en-va");
+  return new Promise((fini) =>
+    setTimeout(() => {
+      carte.remove();
+      fini();
+    }, 260),
+  );
+}
+
 // ---------- Connexion ----------
 
 /** Demande un lien magique à Supabase. Renvoie faux (avec un message) si c'est impossible. */
@@ -167,9 +190,19 @@ formEmail.addEventListener("submit", async (evenement) => {
     return;
   }
   signaler(erreurConnexion, "");
-  if (!(await envoyerLien(email))) return;
+  // Le temps de la réponse : le bouton patiente (et ne part pas deux fois).
+  const bouton = formEmail.querySelector<HTMLButtonElement>("button");
+  if (bouton) {
+    if (bouton.ariaBusy === "true") return;
+    bouton.ariaBusy = "true";
+  }
+  const envoye = await envoyerLien(email);
+  if (bouton) bouton.ariaBusy = null;
+  if (!envoye) return;
   formEmail.hidden = true;
   lienEnvoye.hidden = false;
+  const dessin = connexion.querySelector("img");
+  if (dessin) jouer(dessin, "joue-coucou", 1200);
   const texte = trouver("lien-envoye-texte");
   texte.textContent = `Si ${email} fait partie de l'équipe, un e-mail vient de partir. Clique sur le lien qu’il contient pour entrer.`;
   texte.focus();
@@ -325,7 +358,19 @@ async function chargerStatistiques(): Promise<void> {
     const statut = chiffre.dataset.statut;
     const valeur = somme((l) => !statut || l.statut === statut);
     const nombre = chiffre.querySelector("strong");
-    if (nombre) nombre.textContent = valeur.toLocaleString("fr-FR");
+    const texte = valeur.toLocaleString("fr-FR");
+    if (nombre && nombre.textContent !== texte) {
+      // Le chiffre saute quand il change (pas au premier affichage).
+      if (nombre.dataset.vu) jouer(nombre, "joue-pop");
+      nombre.dataset.vu = "1";
+      nombre.textContent = texte;
+    }
+    // « 1 nouvelle », « 2 nouvelles ».
+    const libelle = chiffre.querySelector<HTMLElement>("span[data-un]");
+    if (libelle) {
+      libelle.dataset.plusieurs ??= libelle.textContent ?? "";
+      libelle.textContent = valeur > 1 ? libelle.dataset.plusieurs : (libelle.dataset.un ?? "");
+    }
   }
   for (const { slug, nombre } of puces) {
     nombre.textContent = String(somme((l) => l.theme === slug));
@@ -371,11 +416,12 @@ type Modifiable = Pick<Anecdote, "statut" | "favori" | "note">;
 const demandes = new WeakMap<Anecdote, Partial<Record<keyof Modifiable, number>>>();
 let numeroDemande = 0;
 
+/** Vrai si la base a pris le changement. */
 async function modifier(
   carte: HTMLElement,
   anecdote: Anecdote,
   changement: Partial<Modifiable>,
-): Promise<void> {
+): Promise<boolean> {
   const numero = ++numeroDemande;
   const champs = Object.keys(changement) as (keyof Modifiable)[];
   const dernieres = demandes.get(anecdote) ?? {};
@@ -405,7 +451,8 @@ async function modifier(
     }
     remplirCarte(carte, anecdote);
     signaler(erreur, "La modification n'est pas passée. Réessaie.");
-    return;
+    jouer(carte, "joue-refus");
+    return false;
   }
   const recue = { ...(data as Anecdote) } as Partial<Anecdote>;
   for (const champ of depasses) delete recue[champ];
@@ -413,6 +460,7 @@ async function modifier(
   remplirCarte(carte, anecdote);
   signaler(erreur, "");
   if ("statut" in changement || "favori" in changement) void chargerStatistiques();
+  return true;
 }
 
 function remplirCarte(carte: HTMLElement, anecdote: Anecdote): void {
@@ -489,8 +537,10 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
     suite.textContent = ouvert ? "Replier" : "Lire la suite";
   });
 
-  q(".carte-favori").addEventListener("click", () => {
+  const favori = q<HTMLButtonElement>(".carte-favori");
+  favori.addEventListener("click", () => {
     void modifier(carte, anecdote, { favori: !anecdote.favori });
+    jouer(favori, anecdote.favori ? "joue-etoile" : "joue-retrait");
   });
 
   const statuts = q(".carte-statuts");
@@ -503,16 +553,27 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
       textContent: NOMS_STATUTS[statut],
     });
     bouton.addEventListener("click", () => {
-      if (anecdote.statut !== statut) void modifier(carte, anecdote, { statut });
+      if (anecdote.statut === statut) return;
+      void modifier(carte, anecdote, { statut });
+      jouer(bouton, "joue-pop");
+      jouer(carte, "joue-statut", 900);
     });
     statuts.append(bouton);
   }
 
   const note = q<HTMLTextAreaElement>(".carte-note textarea");
   note.value = anecdote.note ?? "";
-  note.addEventListener("change", () => {
+  const etatNote = q(".carte-note-etat");
+  let effacerEtatNote: ReturnType<typeof setTimeout> | undefined;
+  note.addEventListener("change", async () => {
     const valeur = note.value.trim() || null;
-    if (valeur !== anecdote.note) void modifier(carte, anecdote, { note: valeur });
+    if (valeur === anecdote.note) return;
+    if (!(await modifier(carte, anecdote, { note: valeur }))) return;
+    // Un petit « Enregistrée ✓ » : la note est bien partie, pas besoin de bouton.
+    etatNote.textContent = valeur ? "Note enregistrée ✓" : "Note effacée ✓";
+    jouer(etatNote, "joue-apparait", 2400);
+    clearTimeout(effacerEtatNote);
+    effacerEtatNote = setTimeout(() => (etatNote.textContent = ""), 2400);
   });
 
   q(".carte-envoi").addEventListener("click", () => {
@@ -522,8 +583,13 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
   const copier = q<HTMLButtonElement>(".carte-copier");
   copier.addEventListener("click", async () => {
     await navigator.clipboard.writeText(anecdote.texte);
-    copier.textContent = "Copiée";
-    setTimeout(() => (copier.textContent = "Copier"), 1500);
+    copier.textContent = "Copiée ✓";
+    copier.classList.add("est-fait");
+    jouer(copier, "joue-pop");
+    setTimeout(() => {
+      copier.textContent = "Copier";
+      copier.classList.remove("est-fait");
+    }, 1500);
   });
   q(".carte-supprimer").addEventListener("click", async () => {
     const oui = await demanderConfirmation(
@@ -579,10 +645,13 @@ async function supprimer(ids: string[]): Promise<void> {
     }
     for (const { id } of (data ?? []) as { id: string }[]) supprimees.add(id);
   }
+  const departs: Promise<void>[] = [];
   for (const id of supprimees) {
     selection.delete(id);
-    liste.querySelector(`.carte[data-id="${CSS.escape(id)}"]`)?.remove();
+    const carte = liste.querySelector<HTMLElement>(`.carte[data-id="${CSS.escape(id)}"]`);
+    if (carte) departs.push(fairePartir(carte));
   }
+  await Promise.all(departs);
   afficherSelection();
   if (supprimees.size) await Promise.all([chargerStatistiques(), charger()]);
   signaler(
@@ -684,7 +753,13 @@ async function charger(suite = false): Promise<void> {
   signaler(erreur, "");
   const anecdotes = (data ?? []) as Anecdote[];
   if (!suite) liste.replaceChildren();
-  liste.append(...anecdotes.map(creerCarte));
+  const cartes = anecdotes.map(creerCarte);
+  // Elles arrivent les unes après les autres (les premières seulement : pas d'attente au bout).
+  cartes.slice(0, 8).forEach((carte, i) => {
+    carte.style.setProperty("--i", String(i));
+    jouer(carte, "joue-entree", 900);
+  });
+  liste.append(...cartes);
   chargees = debut + anecdotes.length;
   totalResultats = count ?? chargees;
   afficherTotal();
@@ -881,7 +956,7 @@ function recevoirSuppression(id: string | undefined): void {
   chargerStatistiquesBientot();
   const carte = carteDe(id);
   if (!carte) return;
-  carte.remove();
+  void fairePartir(carte);
   selection.delete(id);
   afficherSelection();
   chargees -= 1;

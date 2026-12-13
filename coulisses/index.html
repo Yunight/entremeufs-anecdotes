@@ -86,16 +86,16 @@
         <h1 class="sr-only">Les anecdotes</h1>
         <section class="chiffres" aria-label="En chiffres">
           <button class="chiffre" type="button" data-statut="">
-            <strong id="total">0</strong><span>anecdotes</span>
+            <strong id="total">0</strong><span data-un="anecdote">anecdotes</span>
           </button>
           <button class="chiffre" type="button" data-statut="nouvelle">
-            <strong>0</strong><span>nouvelles</span>
+            <strong>0</strong><span data-un="nouvelle">nouvelles</span>
           </button>
           <button class="chiffre" type="button" data-statut="retenue">
-            <strong>0</strong><span>retenues</span>
+            <strong>0</strong><span data-un="retenue">retenues</span>
           </button>
           <button class="chiffre" type="button" data-statut="lue">
-            <strong>0</strong><span>lues à l'antenne</span>
+            <strong>0</strong><span data-un="lue à l'antenne">lues à l'antenne</span>
           </button>
         </section>
 
@@ -289,6 +289,7 @@
             placeholder="Ajouter une note…"
           ></textarea>
         </label>
+        <p class="carte-note-etat" aria-live="polite"></p>
         <footer class="carte-pied">
           <span class="carte-modif"></span>
           <button class="carte-envoi btn btn-sm btn-ghost" type="button">Même envoi</button>

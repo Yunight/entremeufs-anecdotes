@@ -195,7 +195,7 @@ export function brancherEquipe(outils: Outils): {
     (formNom.elements.namedItem("nom") as HTMLInputElement).value = connectee.nom;
     (formAdresse.elements.namedItem("email") as HTMLInputElement).value = connectee.email;
     trouver("profil-role").textContent =
-      `${NOMS_ROLES[connectee.role]} : ${DROITS_ROLES[connectee.role]}.`;
+      `${NOMS_ROLES[connectee.role]} (${DROITS_ROLES[connectee.role]}).`;
   }
 
   formNom.addEventListener("submit", async (evenement) => {

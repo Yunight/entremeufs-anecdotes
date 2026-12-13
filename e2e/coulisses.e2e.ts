@@ -128,10 +128,11 @@ test("filtrer par thème, statut, favorites, recherche : l'adresse suit", async 
   await page.goto("/coulisses/?statut=retenue");
   await expect(page.locator(".carte")).toHaveCount(1);
   await expect(page.getByLabel("Filtrer par statut")).toHaveValue("retenue");
-  await expect(page.locator(".chiffre[aria-pressed=true]")).toContainText("retenues");
+  // Au singulier pour une seule.
+  await expect(page.locator(".chiffre[aria-pressed=true]")).toContainText("1retenue");
 
   // Un clic sur un chiffre filtre par statut.
-  await page.locator(".chiffre", { hasText: "lues à l'antenne" }).click();
+  await page.locator('.chiffre[data-statut="lue"]').click();
   await expect(page.locator(".carte")).toHaveCount(1);
   await expect(page.locator(".carte")).toContainText("Batterie");
 });
@@ -160,6 +161,9 @@ test("trier, changer de statut, favori, note : tout est gardé", async ({ page, 
     .poll(() => supabase.lignes.find((l) => l.texte.includes("mon chat")))
     .toMatchObject({ statut: "retenue", favori: true, note: "Pour l'épisode 42" });
   await expect(page.locator(".chiffre", { hasText: "retenues" })).toContainText("2");
+  // La note dit qu'elle est bien partie, puis le message s'efface.
+  await expect(chat.locator(".carte-note-etat")).toHaveText("Note enregistrée ✓");
+  await expect(chat.locator(".carte-note-etat")).toBeEmpty({ timeout: 5000 });
 });
 
 test("une modification qui échoue est annulée à l'écran et signalée", async ({ page, context }) => {

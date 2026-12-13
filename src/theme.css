@@ -26,6 +26,8 @@
   --color-neutral-content: #ffe5f5;
   --color-error: #b3003f;
   --color-error-content: #ffffff;
+  --color-success: #0a7a3d;
+  --color-success-content: #ffffff;
 
   --radius-selector: 0.5rem;
   --radius-field: 0.5rem;
