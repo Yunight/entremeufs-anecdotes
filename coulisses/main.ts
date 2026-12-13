@@ -2,6 +2,7 @@ import "./coulisses.css";
 import { themes } from "../src/themes.ts";
 import {
   type Anecdote,
+  codePersonne,
   COLONNES,
   longueur,
   NOMS_STATUTS,
@@ -47,6 +48,7 @@ const erreur = trouver("erreur");
 const compteResultats = trouver("compte-resultats");
 const reinitialiser = trouver<HTMLButtonElement>("reinitialiser");
 const envoiActif = trouver<HTMLButtonElement>("envoi-actif");
+const personneActif = trouver<HTMLButtonElement>("personne-actif");
 const confirmer = trouver<HTMLDialogElement>("confirmer");
 const modele = trouver<HTMLTemplateElement>("modele-carte");
 const textesEntiers = trouver<HTMLInputElement>("textes-entiers");
@@ -228,12 +230,19 @@ function afficherFiltres(): void {
   for (const { slug, case_ } of puces) case_.checked = filtres.themes.includes(slug);
   reinitialiser.hidden = !filtresActifs(filtres);
   envoiActif.hidden = !filtres.envoi;
+  personneActif.hidden = !filtres.personne;
+  personneActif.textContent = filtres.personne
+    ? `Personne ${codePersonne(filtres.personne)} ✕`
+    : "";
   for (const chiffre of document.querySelectorAll<HTMLButtonElement>(".chiffre")) {
     chiffre.ariaPressed = String(chiffre.dataset.statut === filtres.statut);
   }
 }
 
-/** Lit le formulaire de filtres. L'envoi suivi n'y figure pas : il vient d'un bouton de carte. */
+/**
+ * Lit le formulaire de filtres. L'envoi et la personne suivis n'y figurent pas : ils viennent d'un
+ * bouton de carte.
+ */
 function lireFormulaire(): Filtres {
   const donnees = new FormData(formFiltres);
   const texte = (nom: string): string => {
@@ -249,6 +258,7 @@ function lireFormulaire(): Filtres {
       du: texte("du"),
       au: texte("au"),
       envoi: filtres.envoi,
+      personne: filtres.personne,
       tri: donnees.get("tri") === "ancien" ? "ancien" : "recent",
     }),
   );
@@ -275,6 +285,7 @@ formFiltres.addEventListener("submit", (evenement) => {
 });
 reinitialiser.addEventListener("click", () => changerFiltres(lireFiltres("")));
 envoiActif.addEventListener("click", () => changerFiltres({ ...filtres, envoi: "" }));
+personneActif.addEventListener("click", () => changerFiltres({ ...filtres, personne: "" }));
 for (const chiffre of document.querySelectorAll<HTMLButtonElement>(".chiffre")) {
   chiffre.addEventListener("click", () =>
     changerFiltres({ ...filtres, statut: (chiffre.dataset.statut ?? "") as Statut | "" }),
@@ -424,6 +435,19 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
   date.title = formatDate.format(new Date(anecdote.cree_le));
   const duree = longueur(anecdote.texte);
   if (duree) q(".carte-longueur").textContent = ` · ${duree}`;
+  // Personne anonyme : un code court tiré de l'identifiant de son appareil.
+  const memePersonne = q<HTMLButtonElement>(".carte-meme-personne");
+  if (anecdote.auteur) {
+    const auteur = anecdote.auteur;
+    const code = codePersonne(auteur);
+    q(".carte-personne").textContent = ` · Personne ${code}`;
+    memePersonne.hidden = false;
+    memePersonne.ariaLabel = `Toutes les anecdotes de la personne ${code}`;
+    memePersonne.addEventListener("click", () => {
+      changerFiltres({ ...lireFiltres(""), personne: auteur });
+      window.scrollTo({ top: 0 });
+    });
+  }
 
   const choix = q<HTMLInputElement>(".carte-choix");
   choix.ariaLabel = `Sélectionner : ${titreTheme(anecdote.theme)}, ${date.textContent}`;

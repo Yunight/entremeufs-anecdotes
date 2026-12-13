@@ -4,6 +4,10 @@ import { themes } from "./themes.ts";
 
 beforeEach(() => {
   vi.stubGlobal("location", new URL("https://anecdotes.test/"));
+  vi.stubGlobal("localStorage", {
+    getItem: () => "8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d",
+    setItem: () => {},
+  });
 });
 
 afterEach(() => {
@@ -39,6 +43,7 @@ test("poste les anecdotes en JSON à l'API, sans cookie ni page d'origine", asyn
       credentials: "omit",
       referrerPolicy: "no-referrer",
       body: JSON.stringify({
+        auteur: "8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d",
         anecdotes: [
           { theme: "ex", texte: "x" },
           { theme: "dates", texte: "y" },

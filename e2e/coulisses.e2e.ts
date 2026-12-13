@@ -390,6 +390,32 @@ test("les coulisses ne parlent qu'à Supabase et à notre API, et ne sont pas in
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
 });
 
+test("même personne : les anecdotes d'un même appareil, sur plusieurs envois", async ({
+  page,
+  context,
+}) => {
+  const appareil = "8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d";
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { auteur: appareil, texte: "Premier envoi" }),
+    ligne(2, { auteur: appareil, texte: "Deuxième envoi, plus tard", theme: "dates" }),
+    ligne(3, { auteur: "11111111-2222-4333-8444-555555555555", texte: "Quelqu'un d'autre" }),
+    ligne(4, { texte: "Ancienne, sans identifiant" }),
+  ]);
+  await entrer(page);
+  const premiere = carte(page, "Premier envoi");
+  const code = (await premiere.locator(".carte-personne").textContent())?.replace(" · ", "");
+  expect(code).toMatch(/^Personne [2-9A-HJKMNP-Z]{5}$/);
+  await expect(carte(page, "Deuxième envoi").locator(".carte-personne")).toHaveText(` · ${code}`);
+  await expect(carte(page, "Ancienne").getByRole("button", { name: /Même personne/ })).toBeHidden();
+
+  await premiere.getByRole("button", { name: /Toutes les anecdotes de la personne/ }).click();
+  await expect(page.locator(".carte")).toHaveCount(2);
+  expect(supabase.derniereLecture?.get("auteur")).toBe(`eq.${appareil}`);
+  await expect(page).toHaveURL(new RegExp(`personne=${appareil}`));
+  await page.getByRole("button", { name: `${code} ✕` }).click();
+  await expect(page.locator(".carte")).toHaveCount(4);
+});
+
 // ---------- Équipe et profil ----------
 
 const EDITRICE = "editrice@exemple.fr";

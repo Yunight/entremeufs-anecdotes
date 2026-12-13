@@ -3,19 +3,24 @@ import { type BrowserContext, expect, type Page, test as base } from "@playwrigh
 /** Adresse qu'un test essaie de contacter pour vérifier que la CSP la bloque. */
 export const ESPION = "https://example.com/espion";
 
-/** Ce que la page a posté à l'API pendant le test : thème → texte, un élément par envoi. */
-export type Envois = URLSearchParams[];
+/**
+ * Ce que la page a posté à l'API pendant le test : thème → texte, un élément par envoi. Dans
+ * `auteurs`, l'identifiant anonyme de l'appareil joint à chaque envoi.
+ */
+export type Envois = URLSearchParams[] & { auteurs: unknown[] };
 
 /**
  * À appeler sur tout nouveau contexte de navigateur : l'API `/api/anecdotes` (fonction Vercel) est
  * imitée, elle répond comme si Supabase avait tout gardé.
  */
 export async function couperApi(context: BrowserContext): Promise<Envois> {
-  const envois: Envois = [];
+  const envois: Envois = Object.assign([], { auteurs: [] });
   await context.route("**/api/anecdotes", async (route) => {
-    const { anecdotes } = route.request().postDataJSON() as {
+    const { anecdotes, auteur } = route.request().postDataJSON() as {
       anecdotes: { theme: string; texte: string }[];
+      auteur?: unknown;
     };
+    envois.auteurs.push(auteur);
     envois.push(new URLSearchParams(anecdotes.map(({ theme, texte }) => [theme, texte])));
     await route.fulfill({ status: 201, json: { ok: true } });
   });

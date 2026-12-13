@@ -3,6 +3,7 @@ import {
   deposer,
   empreinte,
   lireAnecdotes,
+  lireAuteur,
   MESSAGES,
   type Reglages,
   cleDAdresse,
@@ -199,4 +200,27 @@ test("deux adresses du même bloc IPv6 donnent la même empreinte", async () => 
   }
   const empreintes = corps.map((c) => (JSON.parse(c) as { empreinte: string }).empreinte);
   expect(empreintes[0]).toBe(empreintes[1]);
+});
+
+test("l'identifiant anonyme part avec l'envoi ; absent ou abîmé, l'envoi part quand même", async () => {
+  const auteur = "8A1D2C3B-4E5F-4A6B-9C7D-0E1F2A3B4C5D";
+  expect(lireAuteur({ auteur })).toBe(auteur.toLowerCase());
+  expect(lireAuteur({})).toBeNull();
+  expect(lireAuteur({ auteur: "moi@exemple.fr" })).toBeNull();
+  expect(lireAuteur({ auteur: 42 })).toBeNull();
+  expect(lireAuteur(null)).toBeNull();
+
+  const corps: string[] = [];
+  const appeler = (async (_url: string, init?: RequestInit) => {
+    corps.push(init?.body as string);
+    return new Response("null", { status: 200 });
+  }) as typeof fetch;
+  expect((await deposer(requete({ ...BON, auteur }), REGLAGES, appeler)).status).toBe(201);
+  expect((await deposer(requete({ ...BON, auteur: "pas un id" }), REGLAGES, appeler)).status).toBe(
+    201,
+  );
+  expect(corps.map((c) => (JSON.parse(c) as { auteur: string | null }).auteur)).toEqual([
+    auteur.toLowerCase(),
+    null,
+  ]);
 });

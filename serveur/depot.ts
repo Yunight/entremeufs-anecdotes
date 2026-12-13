@@ -68,6 +68,18 @@ export function lireAnecdotes(donnees: unknown): Anecdote[] | null {
   return propres;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * L'identifiant anonyme de l'appareil (`src/auteur.ts`), s'il a la bonne forme. Sinon rien : une
+ * anecdote ne se perd jamais pour un identifiant absent ou abîmé.
+ */
+export function lireAuteur(donnees: unknown): string | null {
+  if (typeof donnees !== "object" || donnees === null || !("auteur" in donnees)) return null;
+  const { auteur } = donnees;
+  return typeof auteur === "string" && UUID.test(auteur) ? auteur.toLowerCase() : null;
+}
+
 /**
  * Empreinte de l'adresse IP, pour limiter les envois en rafale. Elle change chaque jour : impossible
  * de suivre quelqu'un d'un jour à l'autre, ni de remonter à l'adresse sans le sel.
@@ -162,7 +174,11 @@ export async function deposer(
     reponse = await appeler(`${reglages.supabase}/rest/v1/rpc/deposer_anecdotes`, {
       method: "POST",
       headers: entetes,
-      body: JSON.stringify({ empreinte: empreinte(adresseIp(requete), reglages.sel), anecdotes }),
+      body: JSON.stringify({
+        empreinte: empreinte(adresseIp(requete), reglages.sel),
+        anecdotes,
+        auteur: lireAuteur(donnees),
+      }),
       signal: AbortSignal.timeout(DELAI_MAX_MS),
     });
   } catch (erreur) {

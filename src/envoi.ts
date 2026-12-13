@@ -1,3 +1,5 @@
+import { identifiantAnonyme } from "./auteur.ts";
+
 /** Adresse de l'API (fonction Vercel `api/anecdotes.ts`), sur le même site que la page. */
 export const ADRESSE = "/api/anecdotes";
 
@@ -17,7 +19,8 @@ export class EnvoiRefuse extends Error {}
 
 /**
  * Envoie les anecdotes. Échoue en cas de panne réseau (`TypeError`, `TimeoutError`) ou de refus du
- * serveur (`EnvoiRefuse`). Ni cookie ni page d'origine ne sont transmis.
+ * serveur (`EnvoiRefuse`). Ni cookie ni page d'origine ne sont transmis ; seulement l'identifiant
+ * anonyme de l'appareil (`auteur.ts`).
  */
 export async function envoyer(corps: URLSearchParams): Promise<void> {
   const reponse = await fetch(new URL(ADRESSE, location.href), {
@@ -25,7 +28,10 @@ export async function envoyer(corps: URLSearchParams): Promise<void> {
     headers: { "content-type": "application/json" },
     credentials: "omit",
     referrerPolicy: "no-referrer",
-    body: JSON.stringify({ anecdotes: [...corps].map(([theme, texte]) => ({ theme, texte })) }),
+    body: JSON.stringify({
+      auteur: identifiantAnonyme(),
+      anecdotes: [...corps].map(([theme, texte]) => ({ theme, texte })),
+    }),
     signal: AbortSignal.timeout(DELAI_MAX_MS),
   });
   if (reponse.ok) return;

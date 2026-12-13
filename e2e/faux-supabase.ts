@@ -9,6 +9,7 @@ import { SUPABASE_E2E } from "../playwright.config.ts";
 export type Ligne = {
   id: string;
   envoi: string;
+  auteur: string | null;
   theme: string;
   texte: string;
   statut: "nouvelle" | "retenue" | "lue" | "ecartee";
@@ -85,6 +86,7 @@ export function ligne(id: number, champs: Partial<Ligne> & { il_y_a?: number } =
   return {
     id: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
     envoi: `10000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+    auteur: null,
     theme: "ex",
     texte: `Anecdote numéro ${id}`,
     statut: "nouvelle",

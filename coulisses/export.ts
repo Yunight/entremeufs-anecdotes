@@ -1,7 +1,17 @@
 /** Export des anecdotes filtrées, en CSV (pour Excel ou Numbers) et en JSON. */
-import { type Anecdote, NOMS_STATUTS, titreTheme } from "./donnees.ts";
+import { type Anecdote, codePersonne, NOMS_STATUTS, titreTheme } from "./donnees.ts";
 
-const ENTETES = ["Date", "Thème", "Statut", "Favori", "Anecdote", "Note", "Envoi", "Identifiant"];
+const ENTETES = [
+  "Date",
+  "Thème",
+  "Statut",
+  "Favori",
+  "Anecdote",
+  "Note",
+  "Personne",
+  "Envoi",
+  "Identifiant",
+];
 
 /** Date lisible, heure de Paris : « 2026-12-12 17:04 ». */
 export function dateLisible(iso: string, fuseau = "Europe/Paris"): string {
@@ -31,6 +41,7 @@ export function enCsv(anecdotes: Anecdote[], fuseau?: string): string {
       a.favori ? "oui" : "non",
       a.texte,
       a.note ?? "",
+      a.auteur ? codePersonne(a.auteur) : "",
       a.envoi,
       a.id,
     ]
@@ -42,9 +53,11 @@ export function enCsv(anecdotes: Anecdote[], fuseau?: string): string {
 
 export function enJson(anecdotes: Anecdote[]): string {
   return JSON.stringify(
-    anecdotes.map(({ id, envoi, theme, texte, statut, favori, note, cree_le }) => ({
+    anecdotes.map(({ id, envoi, auteur, theme, texte, statut, favori, note, cree_le }) => ({
       id,
       envoi,
+      auteur,
+      personne: auteur ? codePersonne(auteur) : null,
       theme,
       titre_theme: titreTheme(theme),
       texte,

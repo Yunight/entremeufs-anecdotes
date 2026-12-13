@@ -18,6 +18,8 @@ export type Filtres = {
   au: string;
   /** Les anecdotes d'un même envoi. */
   envoi: string;
+  /** Les anecdotes d'une même personne anonyme (même appareil). */
+  personne: string;
   tri: Tri;
 };
 
@@ -29,6 +31,7 @@ export const AUCUN_FILTRE: Filtres = {
   du: "",
   au: "",
   envoi: "",
+  personne: "",
   tri: "recent",
 };
 
@@ -43,6 +46,7 @@ export function lireFiltres(adresse: string): Filtres {
   const du = p.get("du") ?? "";
   const au = p.get("au") ?? "";
   const envoi = p.get("envoi") ?? "";
+  const personne = p.get("personne") ?? "";
   return {
     texte: (p.get("q") ?? "").trim(),
     themes: (p.get("themes") ?? "").split(",").filter((slug) => SLUGS.has(slug)),
@@ -51,6 +55,7 @@ export function lireFiltres(adresse: string): Filtres {
     du: DATE.test(du) ? du : "",
     au: DATE.test(au) ? au : "",
     envoi: UUID.test(envoi) ? envoi : "",
+    personne: UUID.test(personne) ? personne : "",
     tri: p.get("tri") === "ancien" ? "ancien" : "recent",
   };
 }
@@ -65,6 +70,7 @@ export function ecrireFiltres(filtres: Filtres): string {
   if (filtres.du) p.set("du", filtres.du);
   if (filtres.au) p.set("au", filtres.au);
   if (filtres.envoi) p.set("envoi", filtres.envoi);
+  if (filtres.personne) p.set("personne", filtres.personne);
   if (filtres.tri !== "recent") p.set("tri", filtres.tri);
   const texte = p.toString();
   return texte ? `?${texte}` : "";
@@ -97,6 +103,7 @@ export function appliquerFiltres<T extends Requete<T>>(requete: T, filtres: Filt
   if (filtres.statut) r = r.eq("statut", filtres.statut);
   if (filtres.favori) r = r.eq("favori", true);
   if (filtres.envoi) r = r.eq("envoi", filtres.envoi);
+  if (filtres.personne) r = r.eq("auteur", filtres.personne);
   if (filtres.du) r = r.gte("cree_le", debutDuJour(filtres.du));
   if (filtres.au) r = r.lt("cree_le", debutDuJour(filtres.au, 1));
   if (filtres.texte) {

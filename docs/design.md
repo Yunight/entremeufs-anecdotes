@@ -47,6 +47,11 @@ Vercel Cron (chaque jour) ──▶ /api/reveil ──▶ une requête à la bas
 - Le texte en cours est gardé sur l'appareil (`localStorage`), car l'alerte « tu quittes la page » ne
   marche pas sur iPhone. Pour rester discret sur un téléphone partagé, il est effacé à l'envoi ou
   avec « Tout effacer », et n'est jamais réaffiché après 24 h.
+- Chaque envoi porte un identifiant anonyme de l'appareil (`src/auteur.ts`) : tiré au hasard la
+  première fois, gardé dans le navigateur (`localStorage`, clé `entremeufs-auteur`). Il ne contient
+  ni nom, ni adresse, ni lien avec l'adresse IP ; il dit seulement « ces anecdotes viennent du même
+  appareil ». Vider les données du site, changer de navigateur ou la navigation privée en tirent un
+  autre. Absent ou abîmé, l'envoi part quand même, sans identifiant.
 - Au doigt, ouvrir un thème (ou toucher son sticker) le fait monter en haut de l'écran et ouvre
   le clavier dans son champ : titre, dessin et champ restent visibles au-dessus du clavier (le
   dessin rapetisse sur les écrans peu hauts). À la souris, le titre touché reste en place, même si
@@ -85,7 +90,9 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
   gardés dans l'adresse : un lien partagé ou une page rechargée montre la même sélection.
 - Chaque anecdote : son thème et son dessin, sa date, son statut (nouvelle, retenue, lue à
   l'antenne, écartée), une étoile, une note pour l'équipe, qui l'a modifiée en dernier, « Même
-  envoi » (les autres anecdotes envoyées avec), copier, supprimer (après confirmation).
+  envoi » (les autres anecdotes envoyées avec), « Personne K7Q2M » et « Même personne » (toutes
+  celles du même appareil, sur plusieurs envois), copier, supprimer (après confirmation). Le code
+  à 5 signes est tiré de l'identifiant anonyme, sans 0/O ni 1/I/L, pour se le dire sans erreur.
 - Export de la sélection en CSV (s'ouvre tel quel dans Excel ou Numbers : point-virgule, accents)
   ou en JSON. Une cellule qui commence par `=`, `+`, `-` ou `@` est désamorcée, pour qu'une
   anecdote piégée ne devienne pas une formule Excel.
@@ -133,7 +140,8 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
   coulisses (testé avec une anecdote piégée).
 - L'envoi part sans cookie ni page d'origine. Les journaux de Vercel ne contiennent jamais le texte
   des anecdotes. Vercel voit l'adresse IP, comme tout hébergeur : « anonyme » veut dire que le
-  podcast ne sait pas qui écrit.
+  podcast ne sait pas qui écrit. L'identifiant anonyme de l'appareil ne change rien à ça : l'équipe
+  voit qu'une même personne a écrit plusieurs anecdotes, jamais qui elle est.
 - Droits de la base testés à chaque changement (`pnpm test:db`) : public, compte hors équipe,
   équipe, clé secrète, adresse non confirmée, compte bloqué, jeton qui reprend l'e-mail d'une autre.
 - Faire partie de l'équipe = un compte Supabase à l'adresse confirmée, non bloqué, listé dans

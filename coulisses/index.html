@@ -146,6 +146,9 @@
           <button id="envoi-actif" class="btn btn-sm btn-primary" type="button" hidden>
             Un seul envoi ✕
           </button>
+          <button id="personne-actif" class="btn btn-sm btn-primary" type="button" hidden>
+            Une seule personne ✕
+          </button>
           <button id="reinitialiser" class="btn btn-sm btn-ghost" type="button" hidden>
             Tout réafficher
           </button>
@@ -264,7 +267,8 @@
           <div>
             <h2 class="carte-theme"></h2>
             <p class="carte-meta">
-              <time class="carte-date"></time><span class="carte-longueur"></span>
+              <time class="carte-date"></time><span class="carte-longueur"></span
+              ><span class="carte-personne"></span>
             </p>
           </div>
           <button class="carte-favori btn btn-ghost btn-square" type="button">★</button>
@@ -284,6 +288,9 @@
         <footer class="carte-pied">
           <span class="carte-modif"></span>
           <button class="carte-envoi btn btn-sm btn-ghost" type="button">Même envoi</button>
+          <button class="carte-meme-personne btn btn-sm btn-ghost" type="button" hidden>
+            Même personne
+          </button>
           <button class="carte-copier btn btn-sm btn-ghost" type="button">Copier</button>
           <button class="carte-supprimer btn btn-sm btn-ghost" type="button">Supprimer</button>
         </footer>

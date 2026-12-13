@@ -1,4 +1,4 @@
-import { DATES, expect, EXS, ouvrir, test, theme } from "./outils.ts";
+import { couperApi, DATES, expect, EXS, ouvrir, test, theme } from "./outils.ts";
 
 test("envoyer sans rien écrire : le message apparaît sous le champ, rien ne part", async ({
   page,
@@ -45,6 +45,30 @@ test("envoyer deux anecdotes : un seul envoi, le merci, puis tout est vidé", as
   await page.locator("#encore").click();
   await expect(page.locator("#formulaire")).toBeVisible();
   await expect(theme(page, EXS).champ).toHaveValue("");
+
+  // Les deux envois portent le même identifiant anonyme : celui de l'appareil, rien d'autre.
+  expect(envois.auteurs).toHaveLength(2);
+  expect(envois.auteurs[0]).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  );
+  expect(envois.auteurs[1]).toBe(envois.auteurs[0]);
+});
+
+test("deux appareils, deux identifiants anonymes", async ({ browser }) => {
+  const auteurs: unknown[] = [];
+  for (let i = 0; i < 2; i++) {
+    const context = await browser.newContext();
+    const envois = await couperApi(context);
+    const page = await context.newPage();
+    await page.goto("./");
+    await (await ouvrir(page, EXS)).champ.fill("Une histoire");
+    await page.locator("#envoyer").click();
+    await expect(page.locator("#merci")).toBeVisible();
+    auteurs.push(...envois.auteurs);
+    await context.close();
+  }
+  expect(auteurs).toHaveLength(2);
+  expect(auteurs[0]).not.toBe(auteurs[1]);
 });
 
 test("panne réseau : le message d'erreur, et le texte est toujours là", async ({

@@ -14,6 +14,8 @@ export const NOMS_STATUTS: Record<Statut, string> = {
 export type Anecdote = {
   id: string;
   envoi: string;
+  /** Identifiant anonyme de l'appareil (`src/auteur.ts`), absent pour les anciennes anecdotes. */
+  auteur: string | null;
   theme: string;
   texte: string;
   statut: Statut;
@@ -25,7 +27,24 @@ export type Anecdote = {
 };
 
 export const COLONNES =
-  "id, envoi, theme, texte, statut, favori, note, cree_le, modifie_le, modifie_par";
+  "id, envoi, auteur, theme, texte, statut, favori, note, cree_le, modifie_le, modifie_par";
+
+/** Sans 0/O ni 1/I/L : un code qu'on peut se dire à voix haute sans se tromper. */
+const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+/**
+ * Le code court d'une personne anonyme, lisible : « K7Q2M ». Tiré de son identifiant, toujours le
+ * même pour le même appareil ; le filtre, lui, utilise l'identifiant entier.
+ */
+export function codePersonne(auteur: string): string {
+  let n = Number.parseInt(auteur.replaceAll("-", "").slice(0, 8), 16);
+  let code = "";
+  for (let i = 0; i < 5; i++) {
+    code += ALPHABET[n % ALPHABET.length];
+    n = Math.floor(n / ALPHABET.length);
+  }
+  return code;
+}
 
 const TITRES = new Map(themes.map(({ slug, titre }) => [slug, titre]));
 

@@ -17,6 +17,7 @@ const COMPLET: Filtres = {
   du: "2026-12-01",
   au: "2026-12-31",
   envoi: "0592d8d5-e20d-454f-8911-0d08de874d99",
+  personne: "8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d",
   tri: "ancien",
 };
 
@@ -28,7 +29,9 @@ test("les filtres font l'aller-retour par l'adresse", () => {
 
 test("une adresse bricolée est ignorée plutôt que d'envoyer n'importe quoi à la base", () => {
   expect(
-    lireFiltres("?themes=ex,inconnu,dates&statut=supprimee&du=hier&au=2026-13&envoi=1;drop&tri=x"),
+    lireFiltres(
+      "?themes=ex,inconnu,dates&statut=supprimee&du=hier&au=2026-13&envoi=1;drop&personne=moi&tri=x",
+    ),
   ).toEqual({ ...AUCUN_FILTRE, themes: ["ex", "dates"] });
 });
 
@@ -66,6 +69,7 @@ test("chaque filtre devient une condition, le jour de fin est compris", () => {
     ["eq", "statut", "retenue"],
     ["eq", "favori", true],
     ["eq", "envoi", COMPLET.envoi],
+    ["eq", "auteur", COMPLET.personne],
     ["gte", "cree_le", new Date(2026, 11, 1).toISOString()],
     ["lt", "cree_le", new Date(2027, 0, 1).toISOString()],
     ["textSearch", "recherche", "mon ex", { config: "francais", type: "websearch" }],

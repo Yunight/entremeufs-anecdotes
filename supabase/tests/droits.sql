@@ -131,6 +131,9 @@ begin
   exception when insufficient_privilege then null; end;
   begin update public.anecdotes set cree_le = now() where id = cible; raise exception 'date modifiable';
   exception when insufficient_privilege then null; end;
+  begin update public.anecdotes set auteur = gen_random_uuid() where id = cible;
+    raise exception 'identifiant anonyme modifiable';
+  exception when insufficient_privilege then null; end;
   begin insert into public.anecdotes (envoi, theme, texte) values (gen_random_uuid(), 'ex', 'x');
     raise exception 'l''équipe invente une anecdote';
   exception when insufficient_privilege then null; end;
@@ -271,6 +274,28 @@ end $$;
 delete from auth.users where id = '00000000-0000-4000-8000-000000000004';
 do $$ begin
   assert not exists (select 1 from public.equipe where user_id = '00000000-0000-4000-8000-000000000004'), 'compte supprimé, membre retiré';
+end $$;
+
+-- Identifiant anonyme de l'appareil : gardé avec chaque anecdote de l'envoi, facultatif.
+set role service_role;
+select public.deposer_anecdotes('ip-6', '[{"theme":"ex","texte":"premier"},{"theme":"dates","texte":"deuxième"}]',
+  '8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d');
+select public.deposer_anecdotes('ip-6', '[{"theme":"voisins","texte":"plus tard, même appareil"}]',
+  '8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d');
+reset role;
+do $$ begin
+  assert (select count(*) from public.anecdotes where auteur = '8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d') = 3,
+    'même appareil, deux envois';
+  assert (select count(distinct envoi) from public.anecdotes where auteur = '8a1d2c3b-4e5f-4a6b-9c7d-0e1f2a3b4c5d') = 2,
+    'deux envois distincts';
+  assert (select auteur from public.anecdotes where texte = 'Il est parti avec mon chat') is null,
+    'sans identifiant, l''anecdote passe';
+end $$;
+do $$ begin
+  set local role anon;
+  begin perform public.deposer_anecdotes('ip-anon', '[{"theme":"ex","texte":"x"}]', gen_random_uuid());
+    raise exception 'le public dépose directement';
+  exception when insufficient_privilege then null; end;
 end $$;
 
 -- Recherche sans accents, dans les deux sens.
