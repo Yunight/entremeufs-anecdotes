@@ -15,6 +15,19 @@
   --statut-lue: #8a5cf6;
   --statut-ecartee: #8c8089;
   --favori: #c2007a;
+  /* Texte sur le bouton du statut choisi. */
+  --sur-nouvelle: #141114;
+  --sur-statut: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --statut-retenue: #ffe5f5;
+    --statut-lue: #a98bff;
+    --statut-ecartee: #9b8e98;
+    --favori: #ff66c4;
+    --sur-statut: #141114;
+  }
 }
 
 /* Les coulisses : même affiche que la page publique, en version bureau de rédaction. */
@@ -71,7 +84,7 @@ h2 {
   }
 
   .dropdown-content {
-    @apply z-20 mt-2 w-44 rounded-box border-2 border-neutral bg-base-100 p-1 shadow-[0.25rem_0.25rem_0_#141114];
+    @apply z-20 mt-2 w-44 rounded-box border-2 border-neutral bg-base-100 p-1 shadow-[0.25rem_0.25rem_0_var(--ombre)];
   }
 }
 
@@ -89,7 +102,7 @@ h2 {
 }
 
 .panneau {
-  @apply flex flex-col items-start gap-3 rounded-box border-2 border-neutral bg-white p-4 shadow-[0.25rem_0.25rem_0_#141114];
+  @apply flex flex-col items-start gap-3 rounded-box border-2 border-neutral bg-(--papier) p-4 shadow-[0.25rem_0.25rem_0_var(--ombre)];
 
   h2 {
     @apply text-2xl;
@@ -117,7 +130,7 @@ h2 {
 }
 
 .membre {
-  @apply flex flex-wrap items-center gap-3 rounded-box border-2 border-neutral bg-white px-4 py-3;
+  @apply flex flex-wrap items-center gap-3 rounded-box border-2 border-neutral bg-(--papier) px-4 py-3;
 
   .membre-identite {
     @apply mr-auto flex min-w-0 flex-col;
@@ -150,7 +163,7 @@ main {
 
 /* Porte d'entrée : la même boîte collée que l'annonce de la BD. */
 .porte {
-  @apply mx-auto mt-16 flex max-w-md flex-col gap-4 border-4 border-neutral bg-primary p-6 pt-0 text-center shadow-[0.5rem_0.5rem_0_#141114] sm:p-10 sm:pt-0;
+  @apply mx-auto mt-16 flex max-w-md flex-col gap-4 border-4 border-neutral bg-primary p-6 pt-0 text-center shadow-[0.5rem_0.5rem_0_var(--ombre)] sm:p-10 sm:pt-0;
 
   > img {
     @apply mx-auto -mt-14 h-28 w-auto -rotate-6;
@@ -194,7 +207,7 @@ main {
 }
 
 .chiffre {
-  @apply flex cursor-pointer flex-col items-start rounded-box border-2 border-neutral bg-secondary px-4 py-3 text-left shadow-[0.25rem_0.25rem_0_#141114] transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 active:translate-x-1 active:translate-y-1 active:shadow-none;
+  @apply flex cursor-pointer flex-col items-start rounded-box border-2 border-neutral bg-secondary px-4 py-3 text-left shadow-[0.25rem_0.25rem_0_var(--ombre)] transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 active:translate-x-1 active:translate-y-1 active:shadow-none;
 
   strong {
     @apply font-titre text-4xl leading-none tabular-nums;
@@ -228,11 +241,11 @@ main {
   }
 
   img {
-    @apply size-7 shrink-0 object-contain;
+    @apply size-7 shrink-0 rounded-md bg-(--papier-dessin) object-contain;
   }
 
   &[data-choisie] {
-    @apply border-[3px] border-neutral bg-base-100 font-bold shadow-[0.2rem_0.2rem_0_#141114];
+    @apply border-[3px] border-neutral bg-base-100 font-bold shadow-[0.2rem_0.2rem_0_var(--ombre)];
 
     &::after {
       @apply absolute -top-2 -left-2 grid size-5 place-items-center rounded-full bg-neutral text-xs text-neutral-content;
@@ -305,7 +318,7 @@ main {
 /* Toutes les cartes en blanc pour bien lire ; le statut se voit à la bande de couleur à gauche. */
 .carte {
   --couleur: var(--statut-nouvelle);
-  @apply relative flex min-w-0 flex-col gap-4 rounded-box border-2 border-l-[0.6rem] border-neutral bg-secondary p-4 shadow-[0.25rem_0.25rem_0_#141114] sm:p-5;
+  @apply relative flex min-w-0 flex-col gap-4 rounded-box border-2 border-l-[0.6rem] border-neutral bg-secondary p-4 shadow-[0.25rem_0.25rem_0_var(--ombre)] sm:p-5;
   border-left-color: var(--couleur);
 
   &[data-statut="retenue"] {
@@ -370,8 +383,9 @@ main {
   }
 }
 
+/* Les dessins sont au trait noir : toujours sur un papier clair, même de nuit. */
 .carte-dessin {
-  @apply size-14 shrink-0 rounded-lg bg-base-100 object-contain p-1;
+  @apply size-14 shrink-0 rounded-lg bg-(--papier-dessin) object-contain p-1;
 }
 
 .carte-theme {
@@ -420,7 +434,7 @@ main {
   }
 
   [aria-pressed="true"] {
-    @apply text-white;
+    color: var(--sur-statut);
     background-color: var(--couleur);
 
     &::before {
@@ -429,7 +443,7 @@ main {
   }
 
   .carte[data-statut="nouvelle"] & [aria-pressed="true"] {
-    @apply text-neutral;
+    color: var(--sur-nouvelle);
   }
 }
 
@@ -499,7 +513,7 @@ main {
 }
 
 .modal-box {
-  @apply border-4 border-neutral shadow-[0.5rem_0.5rem_0_#141114];
+  @apply border-4 border-neutral shadow-[0.5rem_0.5rem_0_var(--ombre)];
 
   h2 {
     @apply text-3xl;
@@ -518,7 +532,7 @@ main {
 /* Arrivée ou changement en direct (une autre personne de l'équipe, ou un nouvel envoi) : un petit
    encart en haut à droite, quelques secondes. */
 .carte-encart {
-  @apply pointer-events-none absolute -top-3 right-3 z-10 rounded-full border-2 border-neutral bg-accent px-2.5 py-0.5 text-xs font-bold text-accent-content uppercase shadow-[0.15rem_0.15rem_0_#141114];
+  @apply pointer-events-none absolute -top-3 right-3 z-10 rounded-full border-2 border-neutral bg-accent px-2.5 py-0.5 text-xs font-bold text-accent-content uppercase shadow-[0.15rem_0.15rem_0_var(--ombre)];
   animation:
     encart-arrive 0.3s ease-out,
     encart-part 0.6s ease-in 7.4s forwards;
@@ -710,7 +724,7 @@ main {
 @keyframes rayonne {
   from {
     box-shadow:
-      0.25rem 0.25rem 0 #141114,
+      0.25rem 0.25rem 0 var(--ombre),
       0 0 0 0.4rem color-mix(in oklab, var(--couleur) 55%, transparent);
   }
 }

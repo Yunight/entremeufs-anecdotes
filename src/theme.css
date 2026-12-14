@@ -39,6 +39,77 @@
   --noise: 0;
 }
 
+/* Le soir, téléphone en mode sombre : même affiche, fond noir. Le site déclare ce thème, donc le
+   navigateur ne s'amuse plus à l'assombrir lui-même (ce qui rendait certains états illisibles). */
+@plugin "daisyui/theme" {
+  name: "entremeufs-nuit";
+  prefersdark: true;
+  color-scheme: dark;
+
+  --color-base-100: #141114;
+  --color-base-200: #241c22;
+  --color-base-300: #3a2d36;
+  --color-base-content: #ffe5f5;
+  --color-primary: #ff66c4;
+  --color-primary-content: #141114;
+  --color-secondary: #201a1f;
+  --color-secondary-content: #ffe5f5;
+  --color-accent: #ff66c4;
+  --color-accent-content: #141114;
+  --color-neutral: #ffe5f5;
+  --color-neutral-content: #141114;
+  --color-error: #ff7aa8;
+  --color-error-content: #141114;
+  --color-success: #5fe0a0;
+  --color-success-content: #141114;
+
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 2px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Couleurs hors palette daisyUI : ombres décalées, papier des champs, textes pâles. */
+:root {
+  --ombre: #141114;
+  --papier: #ffffff;
+  --papier-dessin: #ffe5f5;
+  --encre-pale: #6b5a66;
+  --lien-survol: #a30068;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ombre: #c2478f;
+    --papier: #201a1f;
+    --encre-pale: #b8a1b1;
+    --lien-survol: #ff8fd3;
+  }
+}
+
+/* Les panneaux roses de l'affiche (bandeau, porte d'entrée, une de la page, BD) restent tels
+   quels de jour comme de nuit : noir sur rose. */
+.sur-rose {
+  --color-base-100: #ffe5f5;
+  --color-base-200: #ffd1ed;
+  --color-base-content: #141114;
+  --color-secondary: #ffffff;
+  --color-secondary-content: #141114;
+  --color-neutral: #141114;
+  --color-neutral-content: #ffe5f5;
+  --color-error: #b3003f;
+  --color-error-content: #ffffff;
+  --papier: #ffffff;
+  --encre-pale: #6b5a66;
+  color-scheme: light;
+  /* La couleur du texte est héritée de `body` (déjà calculée) : on la redonne ici. */
+  color: var(--color-base-content);
+}
+
 @theme {
   --font-titre: "Anton", "Impact", sans-serif;
   --font-voix: "Playfair Display", "Georgia", serif;

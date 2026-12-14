@@ -1,16 +1,17 @@
 <!doctype html>
-<html lang="fr" data-theme="entremeufs">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Les coulisses | Entre Meufs Podcast</title>
     <meta name="theme-color" content="#ff66c4" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/png" href="/favicon.png" />
   </head>
   <body>
     <!-- Une seule ligne, même sur téléphone : logo, onglets, menu du compte. -->
-    <header class="bandeau navbar">
+    <header class="bandeau navbar sur-rose">
       <div class="navbar-start">
         <a href="./" class="bandeau-titre">
           <img src="/src/logo.webp" width="1078" height="665" alt="Entre Meufs" />
@@ -44,7 +45,7 @@
 
       <!-- Connexion par un lien magique reçu par e-mail : pas de mot de passe à retenir ni à se
            faire voler. -->
-      <section id="connexion" class="porte" aria-labelledby="connexion-titre" hidden>
+      <section id="connexion" class="porte sur-rose" aria-labelledby="connexion-titre" hidden>
         <img src="/src/dessins/trompe.webp" alt="" width="160" loading="lazy" />
         <h1 id="connexion-titre">Réservé à l'équipe</h1>
         <form id="form-email" novalidate>
@@ -76,7 +77,7 @@
         <p id="erreur-connexion" class="alert alert-error" role="alert" hidden></p>
       </section>
 
-      <section id="refus" class="porte" aria-labelledby="refus-titre" hidden>
+      <section id="refus" class="porte sur-rose" aria-labelledby="refus-titre" hidden>
         <img src="/src/dessins/voisins.webp" alt="" width="160" loading="lazy" />
         <h1 id="refus-titre">Pas dans l'équipe</h1>
         <p>Cette adresse n'a pas accès aux coulisses. Demande à l'équipe de t'ajouter.</p>
@@ -180,7 +181,7 @@
         </button>
 
         <!-- Sélection faite à la main : reste en bas de l'écran tant qu'elle n'est pas vide. -->
-        <section id="selection" class="selection" aria-label="Sélection" hidden>
+        <section id="selection" class="selection sur-rose" aria-label="Sélection" hidden>
           <p id="selection-nombre" aria-live="polite"></p>
           <button id="selection-csv" class="btn btn-sm btn-primary" type="button">
             Exporter la sélection en CSV

@@ -115,6 +115,10 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
 
 - Rose du logo `#FF66C4`, rose pâle `#FFE5F5`, noir `#141114`, blanc. Le rose du Google Form
   (`#FF61F7`) jurait à côté du logo, celui du logo l'emporte.
+- Téléphone en mode sombre : thème de nuit (fond noir `#141114`, textes et bordures rose pâle,
+  ombres roses). Les panneaux roses (une de la page, BD, bandeau et porte des coulisses, barre de
+  sélection) restent noir sur rose ; les dessins, au trait noir, gardent un fond clair. Le site
+  déclare ses deux thèmes : le navigateur ne l'assombrit plus de lui-même.
 - Titres en Anton (proche d'Impact, absent des téléphones), sous-titres en Playfair Display italique.
   Polices embarquées, aucun appel à Google Fonts.
 - Logo : fichier original du podcast, seul le fond rose est rendu transparent.

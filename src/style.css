@@ -106,7 +106,7 @@ h2 {
 }
 
 .theme-titre {
-  @apply flex min-h-20 items-center gap-3 py-2 ps-0 pe-9 font-titre text-2xl leading-tight font-normal transition-colors hover:text-[#a30068] focus-visible:outline-offset-[-2px] sm:gap-4 sm:text-3xl;
+  @apply flex min-h-20 items-center gap-3 py-2 ps-0 pe-9 font-titre text-2xl leading-tight font-normal transition-colors hover:text-(--lien-survol) focus-visible:outline-offset-[-2px] sm:gap-4 sm:text-3xl;
 
   /* Le + de daisyUI, recentré. */
   &::after {
@@ -151,7 +151,7 @@ h2 {
 /* Coupe aussi un mot sans fin (lien, « ffffff… ») : sinon le champ, qui grandit avec son texte,
    élargit toute la page. */
 .theme .textarea {
-  @apply field-sizing-content min-h-39 wrap-anywhere border-neutral bg-white text-base-content placeholder:text-[#6b5a66] aria-invalid:border-error;
+  @apply field-sizing-content min-h-39 wrap-anywhere border-neutral bg-(--papier) text-base-content placeholder:text-(--encre-pale) aria-invalid:border-error;
 }
 
 .theme-erreur {
@@ -259,7 +259,7 @@ main footer {
 }
 
 .bd-boite {
-  @apply relative mt-16 overflow-visible border-4 border-neutral bg-primary pt-10 sm:pt-12 text-center text-primary-content shadow-[0.5rem_0.5rem_0_#141114];
+  @apply relative mt-16 overflow-visible border-4 border-neutral bg-primary pt-10 sm:pt-12 text-center text-primary-content shadow-[0.5rem_0.5rem_0_var(--ombre)];
 
   h2 {
     @apply mt-1 text-[2.75rem] leading-none text-balance uppercase sm:text-6xl;
@@ -279,7 +279,7 @@ main footer {
   }
 
   #bd-reserver {
-    @apply hover:bg-white hover:text-neutral;
+    @apply hover:bg-(--papier) hover:text-neutral;
   }
 
   .btn-ghost {
