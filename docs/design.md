@@ -88,6 +88,9 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
   anecdote qui arrive apparaît en tête avec un encart « Nouveau » quelques secondes, si elle passe
   les filtres en cours ; un changement fait par une autre personne met la carte à jour avec
   « Modifiée » ; une suppression la retire. Ses propres changements n'ont pas d'encart.
+  Onglet en arrière-plan : une pastille avec le nombre de nouvelles anecdotes sur l'icône de
+  l'onglet et « (3) » devant le titre ; au retour, tout s'efface et les encarts « Nouveau »
+  apparaissent à ce moment-là.
 - En haut, les chiffres (toutes, nouvelles, retenues, lues à l'antenne) : un clic filtre.
 - Filtres : thèmes (plusieurs à la fois, avec leur nombre), recherche en français sans tenir compte
   des accents ni du pluriel (« ete » trouve « été »), statut, favorites, période, ordre. Ils sont

@@ -648,3 +648,45 @@ test("temps réel : la sortie coupe l'abonnement", async ({ page, context }) => 
   await page.getByRole("button", { name: "Déconnexion" }).click();
   await expect.poll(() => supabase.direct.abonnees()).toBe(0);
 });
+
+test("temps réel, onglet en arrière-plan : pastille sur l'icône et nombre dans le titre", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, QUELQUES);
+  await entrer(page);
+  await expect(page.locator(".carte")).toHaveCount(4);
+  await expect.poll(() => supabase.direct.abonnees()).toBe(1);
+  const titre = await page.title();
+  const icone = page.locator('link[rel="icon"]');
+  await expect(icone).toHaveAttribute("href", "/favicon.png");
+
+  // L'onglet passe en arrière-plan.
+  const cacher = (cache: boolean) =>
+    page.evaluate((cache) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => cache });
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (cache ? "hidden" : "visible"),
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, cache);
+  await cacher(true);
+
+  supabase.direct.ajouter(
+    ligne(30, { texte: "Pendant ton absence", il_y_a: 0 }),
+    ligne(31, { texte: "Et encore une", il_y_a: 0.01 }),
+  );
+  await expect(page).toHaveTitle(`(2) ${titre}`);
+  await expect(icone).toHaveAttribute("href", /^data:image\/png/);
+  // Les cartes sont déjà là, mais l'encart attend qu'on revienne pour être vu.
+  await expect(carte(page, "Pendant ton absence")).toBeAttached();
+  await expect(page.locator(".carte-encart")).toHaveCount(0);
+
+  // Retour sur l'onglet : tout s'efface, les encarts « Nouveau » apparaissent.
+  await cacher(false);
+  await expect(page).toHaveTitle(titre);
+  await expect(icone).toHaveAttribute("href", "/favicon.png");
+  await expect(carte(page, "Pendant ton absence").locator(".carte-encart")).toHaveText("Nouveau");
+  await expect(carte(page, "Et encore une").locator(".carte-encart")).toHaveText("Nouveau");
+});

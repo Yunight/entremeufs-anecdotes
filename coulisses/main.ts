@@ -20,6 +20,7 @@ import {
   filtresActifs,
   lireFiltres,
 } from "./filtres.ts";
+import { quandRevenue, signalerNouveautes } from "./pastille.ts";
 import { supabase } from "./supabase.ts";
 
 const PAR_PAGE = 50;
@@ -861,7 +862,14 @@ function vientDeMoi(id: string, modifiePar?: string | null): boolean {
   return modifiePar === undefined || modifiePar === moi?.nom;
 }
 
+/** L'encart attend le retour sur l'onglet : vu pour de vrai, pas effacé pendant l'absence. */
 function poserEncart(carte: HTMLElement, texte: string): void {
+  quandRevenue(() => {
+    if (carte.isConnected) poserEncartMaintenant(carte, texte);
+  });
+}
+
+function poserEncartMaintenant(carte: HTMLElement, texte: string): void {
   carte.querySelector(".carte-encart")?.remove();
   const encart = Object.assign(document.createElement("span"), {
     className: "carte-encart",
@@ -889,6 +897,8 @@ let arrivees: string[] = [];
 let arriveesPrevues: ReturnType<typeof setTimeout> | undefined;
 
 function recevoirArrivee(id: string): void {
+  // Onglet en arrière-plan : pastille sur l'icône et nombre dans le titre.
+  signalerNouveautes(1);
   arrivees.push(id);
   clearTimeout(arriveesPrevues);
   arriveesPrevues = setTimeout(() => void afficherArrivees(), 400);
