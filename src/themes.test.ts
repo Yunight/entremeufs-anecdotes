@@ -70,10 +70,10 @@ test("un sticker disparaît avec son thème", () => {
   expect(stickersHtml(themes, image).match(/class="sticker"/g)).toHaveLength(4);
   expect(
     stickersHtml(
-      themes.filter((t) => t.slug !== "evjf"),
+      themes.filter((t) => t.slug !== "mariages"),
       image,
     ),
-  ).not.toContain('"evjf"');
+  ).not.toContain('"mariages"');
 });
 
 test("les dessins et animations des thèmes de départ existent", () => {

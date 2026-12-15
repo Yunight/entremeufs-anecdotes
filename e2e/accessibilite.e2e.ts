@@ -67,7 +67,7 @@ for (const [nom, colorScheme] of [
         ligne(1, { statut: "nouvelle", favori: true, note: "À garder" }),
         ligne(2, { statut: "retenue", theme: "dates" }),
         ligne(3, { statut: "lue", theme: "voisins" }),
-        ligne(4, { statut: "ecartee", theme: "evjf" }),
+        ligne(4, { statut: "ecartee", theme: "mariages" }),
       ]);
       // Entrée par le lien de l'e-mail (la porte est vérifiée plus haut).
       await page.goto(`/coulisses/${retourDuLien(EQUIPE)}`);

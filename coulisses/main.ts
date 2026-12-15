@@ -297,6 +297,7 @@ function construirePuces(): void {
       height: 32,
     });
     const nom = document.createElement("span");
+    nom.className = "puce-nom";
     nom.textContent = titre;
     const nombre = document.createElement("span");
     nombre.className = "puce-nombre";

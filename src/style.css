@@ -23,7 +23,8 @@ html:has([data-pret]) {
   }
 
   > p {
-    @apply relative max-w-52 font-voix text-xl leading-snug text-balance lining-nums italic lg:max-w-none lg:text-2xl;
+    /* Même police que les titres de droite (« Choisis ton thème ! », les thèmes). */
+    @apply relative max-w-60 font-titre text-2xl leading-tight font-normal text-balance lg:max-w-none lg:text-3xl;
   }
 }
 

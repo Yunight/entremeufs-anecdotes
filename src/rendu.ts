@@ -56,7 +56,7 @@ function afficherTheme(theme: Theme, i: number, image: Images): string {
  */
 const STICKERS = [
   { theme: "trompe", style: "left:3%; top:5%; --angle:-8deg; --m:23%; --d:36%" },
-  { theme: "evjf", style: "right:3%; top:5%; --angle:7deg; --m:20%; --d:32%" },
+  { theme: "mariages", style: "right:3%; top:5%; --angle:7deg; --m:20%; --d:32%" },
   { theme: "voyage", style: "left:2%; bottom:4%; --angle:6deg; --m:18%; --d:30%" },
   { theme: "amities", style: "right:6%; bottom:4%; --angle:-6deg; --m:14%; --d:18%" },
 ];

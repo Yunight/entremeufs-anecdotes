@@ -72,18 +72,16 @@ test("laisse remonter une panne réseau", async () => {
   await expect(envoyer(new URLSearchParams({ ex: "x" }))).rejects.toThrow(TypeError);
 });
 
-test("chaque thème a son identifiant, celui de son dessin", () => {
-  expect(themes).toHaveLength(10);
-  expect(new Set(themes.map((t) => t.slug)).size).toBe(10);
-  for (const { slug, dessin } of themes) expect(slug).toBe(dessin);
+test("chaque thème a son propre identifiant", () => {
+  expect(new Set(themes.map((t) => t.slug)).size).toBe(themes.length);
 });
 
 test("les thèmes de la page sont ceux de la base, dans le même ordre", async () => {
   const { readFile } = await import("node:fs/promises");
   const sql = await readFile(
-    new URL("../supabase/migrations/20261212000000_anecdotes.sql", import.meta.url),
+    new URL("../supabase/migrations/20261215010000_themes_2026.sql", import.meta.url),
     "utf8",
   );
-  const enBase = [...sql.matchAll(/\('(\w+)', '.*', (\d+)\)/g)].map(([, slug]) => slug);
+  const enBase = [...sql.matchAll(/^ {2}\('([a-z-]+)', '/gm)].map(([, slug]) => slug);
   expect(enBase).toEqual(themes.map((t) => t.slug));
 });

@@ -71,7 +71,7 @@ export { expect };
 
 /** Index des thèmes utilisés dans les tests (voir `src/themes.ts`). */
 export const EXS = 0;
-export const DATES = 5;
+export const DATES = 7;
 
 export function theme(page: Page, index: number) {
   const details = page.locator("#themes details").nth(index);

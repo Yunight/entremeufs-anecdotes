@@ -76,7 +76,7 @@ end $$;
 -- Le public (anon) : voit les thèmes, rien d'autre.
 set role anon;
 do $$ begin
-  assert (select count(*) from public.themes) = 10, 'anon voit les thèmes';
+  assert (select count(*) from public.themes) = 17, 'anon voit les thèmes';
   begin perform 1 from public.anecdotes; raise exception 'anon lit les anecdotes';
   exception when insufficient_privilege then null; end;
   begin insert into public.anecdotes (envoi, theme, texte) values (gen_random_uuid(), 'ex', 'x');
@@ -324,7 +324,8 @@ end $$;
 -- Thèmes du formulaire : tout le monde les lit, seules les admins les changent.
 do $$ begin
   assert (select invite from public.themes where slug = 'ex') = 'Alors, il a fait quoi ?', 'questions reprises du code';
-  assert (select count(*) from public.themes where dessin = slug) = 10, 'chaque thème garde son dessin';
+  assert (select count(*) from public.themes where dessin = slug) = 8, 'les anciens thèmes gardent leur dessin';
+  assert not exists (select 1 from public.themes where slug in ('orgasme', 'evjf')), 'orgasme et EVJF retirés';
 end $$;
 do $$ begin
   set local role authenticated;
@@ -384,7 +385,7 @@ end $$;
 -- Le public lit toujours les thèmes, avec leurs nouveaux champs.
 do $$ begin
   set local role anon;
-  assert (select count(*) from public.themes where actif and invite <> '') = 10, 'le public lit les thèmes';
+  assert (select count(*) from public.themes where actif and invite <> '') = 17, 'le public lit les thèmes';
 end $$;
 
 \o

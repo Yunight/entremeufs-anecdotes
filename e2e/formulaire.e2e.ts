@@ -28,7 +28,7 @@ test("une admin règle les thèmes du formulaire : modifier, ajouter, ordonner, 
   await entrer(page);
   await page.getByRole("link", { name: "Formulaire" }).click();
   await expect(page.getByRole("heading", { name: "Le formulaire" })).toBeVisible();
-  await expect(page.locator("#liste-themes > li")).toHaveCount(10);
+  await expect(page.locator("#liste-themes > li")).toHaveCount(themes.length);
 
   // Modifier : le titre change partout, jusque dans les filtres des anecdotes.
   await page.getByRole("button", { name: "Modifier Les pires dates" }).click();
@@ -78,15 +78,19 @@ test("une admin règle les thèmes du formulaire : modifier, ajouter, ordonner, 
     slug: "mes-collegues-relous",
     sous_titre: "Au bureau, en télétravail…",
     dessin,
-    ordre: 11,
+    ordre: themes.length + 1,
     actif: true,
   });
 
   // Monter d'un cran : le focus reste sur le bouton.
   await page.getByRole("button", { name: "Monter Mes collègues relous" }).click();
-  await expect(page.locator("#liste-themes > li").nth(9)).toContainText("Mes collègues relous");
+  await expect(page.locator("#liste-themes > li").nth(themes.length - 1)).toContainText(
+    "Mes collègues relous",
+  );
   await expect(page.getByRole("button", { name: "Monter Mes collègues relous" })).toBeFocused();
-  expect(supabase.themes.find((t) => t.slug === "coeur")?.ordre).toBe(11);
+  expect(supabase.themes.find((t) => t.slug === themes.at(-1)?.slug)?.ordre).toBe(
+    themes.length + 1,
+  );
 
   // Masquer : il reste dans les coulisses, en pointillés.
   await page
@@ -108,7 +112,7 @@ test("une admin règle les thèmes du formulaire : modifier, ajouter, ordonner, 
   await page.getByRole("button", { name: "Modifier Mes collègues relous" }).click();
   await page.getByRole("button", { name: "Supprimer le thème" }).click();
   await page.locator("#confirmer-ok").click();
-  await expect(page.locator("#liste-themes > li")).toHaveCount(10);
+  await expect(page.locator("#liste-themes > li")).toHaveCount(themes.length);
   expect(supabase.themes.some((t) => t.slug === "mes-collegues-relous")).toBe(false);
 
   // Les filtres des anecdotes suivent.
@@ -125,7 +129,7 @@ test("un titre vide n'est pas enregistré", async ({ page, context }) => {
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("#etat-theme")).toHaveText("Il faut un titre.");
   await expect(page.getByLabel("Titre", { exact: true })).toBeFocused();
-  expect(supabase.themes).toHaveLength(10);
+  expect(supabase.themes).toHaveLength(themes.length);
 });
 
 test("une éditrice ne voit pas le réglage du formulaire", async ({ page, context }) => {
@@ -142,7 +146,11 @@ test("la page publique prend les thèmes à jour, sans rien interpréter comme d
   envois,
 }) => {
   const aJour = [
-    { ...themes[5], titre: "Les dates <b>ratées</b>", invite: 'Raconte "tout"' },
+    {
+      ...themes.find((t) => t.slug === "dates")!,
+      titre: "Les dates <b>ratées</b>",
+      invite: 'Raconte "tout"',
+    },
     {
       slug: "collegues",
       titre: "Mes collègues relous",
@@ -182,6 +190,6 @@ test("sans réponse de /api/themes, la page garde les thèmes écrits à la cons
 }) => {
   await page.route("**/api/themes", (route) => route.abort());
   await page.goto("./");
-  await expect(page.locator("#themes details")).toHaveCount(10);
+  await expect(page.locator("#themes details")).toHaveCount(themes.length);
   await expect(page.locator(".sticker")).toHaveCount(4);
 });

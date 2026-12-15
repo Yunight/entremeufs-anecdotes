@@ -344,6 +344,11 @@ main {
   }
 }
 
+/* « improbables/insolites » n'a pas d'espace : sans coupure possible, il élargit la colonne. */
+.puce-nom {
+  @apply min-w-0 wrap-anywhere;
+}
+
 .puce-nombre {
   @apply ml-auto pl-0.5 text-xs opacity-70 tabular-nums;
 }
