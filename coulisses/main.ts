@@ -20,6 +20,7 @@ import {
   lireFiltres,
 } from "./filtres.ts";
 import { brancherFormulaire, chargerCatalogue } from "./formulaire.ts";
+import { brancherImport } from "./importer.ts";
 import { quandRevenue, signalerNouveautes } from "./pastille.ts";
 import { supabase } from "./supabase.ts";
 
@@ -130,6 +131,15 @@ const formulairePublic = brancherFormulaire({
       const dessin = carte.querySelector<HTMLImageElement>(".carte-dessin");
       if (dessin) dessin.src = vignette(theme.dessin);
     }
+    void chargerStatistiques();
+  },
+});
+
+brancherImport({
+  trouver,
+  signaler,
+  apresImport: () => {
+    void charger();
     void chargerStatistiques();
   },
 });
@@ -945,10 +955,17 @@ function recevoirArrivee(id: string): void {
   arriveesPrevues = setTimeout(() => void afficherArrivees(), 400);
 }
 
+/** Au-delà (un import Excel), on recharge la liste plutôt que d'ajouter les cartes une à une. */
+const ARRIVEES_MAX = 100;
+
 async function afficherArrivees(): Promise<void> {
   const ids = arrivees;
   arrivees = [];
   chargerStatistiquesBientot();
+  if (ids.length > ARRIVEES_MAX) {
+    annoncer(`${ids.length} nouvelles anecdotes`);
+    return charger();
+  }
   const numero = generation;
   const trouvees: Anecdote[] = [];
   // La base dit lesquelles passent les filtres en cours (recherche comprise).

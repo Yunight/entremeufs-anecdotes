@@ -6,7 +6,8 @@ La page « Raconte ton anecdote » du podcast Entre Meufs, avec sa propre base d
 - **`/coulisses/`** : le tableau de bord de l'équipe pour lire, trier, chercher, annoter et
   exporter les anecdotes (toutes celles des filtres, ou une sélection cochée à la main). Les
   longues histoires se lisent en entier, avec leur durée à voix haute. Les admins y règlent aussi les thèmes du
-  formulaire public (page **Formulaire**).
+  formulaire public (page **Formulaire**), et y importent les réponses d'un Excel (.xlsx) : cases
+  noires ou grises (déjà lues), doublons et réponses déjà en base écartés.
 
 Stack : Vite+ (TypeScript, Tailwind, daisyUI), Supabase (Postgres + connexion par e-mail), Vercel
 (site + fonctions `api/`). Choix et règles détaillés : [`docs/design.md`](docs/design.md).

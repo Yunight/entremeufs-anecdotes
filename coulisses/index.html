@@ -327,6 +327,63 @@
         </form>
         <p id="erreur-formulaire" class="alert alert-error" role="alert" hidden></p>
         <ol id="liste-themes" class="membres" aria-label="Thèmes du formulaire"></ol>
+
+        <!-- Import des réponses d'un tableur : rien ne part avant « Importer ». -->
+        <section class="import" aria-labelledby="import-titre">
+          <h2 id="import-titre">Importer des réponses</h2>
+          <p class="page-intro">
+            Le fichier Excel (.xlsx) des réponses, par exemple celui du Google Form (Fichier &gt;
+            Télécharger &gt; Microsoft Excel). Tu choisis le thème de chaque colonne ; les cases
+            noires ou grises (déjà lues), les doublons et les réponses déjà dans la base sont
+            écartés.
+          </p>
+          <label class="btn btn-neutral televerser">
+            <input
+              id="fichier-import"
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              class="sr-only"
+            />
+            Choisir un fichier Excel…
+          </label>
+          <p id="erreur-import" class="alert alert-error" role="alert" hidden></p>
+          <form id="form-import" class="panneau" novalidate hidden>
+            <h3 id="import-fichier" tabindex="-1"></h3>
+            <label id="champ-feuille" class="champ">
+              <span>Feuille</span>
+              <select name="feuille" class="select w-full"></select>
+            </label>
+            <fieldset class="champ">
+              <legend>Le thème de chaque colonne</legend>
+              <ol id="colonnes-import" class="colonnes-import"></ol>
+            </fieldset>
+            <label class="champ champ-case">
+              <input name="lues" type="checkbox" class="toggle" checked />
+              <span>Écarter les cases noires ou grises (déjà lues à l'antenne)</span>
+            </label>
+            <label class="champ champ-case">
+              <input name="courtes" type="checkbox" class="toggle" checked />
+              <span>Écarter les réponses de moins de 15 signes (« Oui », « Test »…)</span>
+            </label>
+            <div id="bilan-import" class="bilan-import" aria-live="polite"></div>
+            <details id="details-ecartees" class="details-ecartees" hidden>
+              <summary>Voir les réponses écartées</summary>
+              <ol id="liste-ecartees"></ol>
+            </details>
+            <div class="formulaire-actions">
+              <button id="lancer-import" class="btn btn-neutral">Importer</button>
+              <button id="annuler-import" class="btn btn-ghost" type="button">Annuler</button>
+            </div>
+            <progress
+              id="progression-import"
+              class="progress w-full"
+              max="1"
+              value="0"
+              hidden
+            ></progress>
+            <p id="etat-import" class="etat" role="status" hidden></p>
+          </form>
+        </section>
       </section>
     </main>
 

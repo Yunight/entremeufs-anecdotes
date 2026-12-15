@@ -235,6 +235,85 @@ h2 {
   }
 }
 
+/* Import d'un Excel : une ligne par colonne du tableur, son titre et le thème choisi. */
+.import {
+  @apply mt-6 flex flex-col gap-3 border-t-2 border-dashed border-neutral/30 pt-6;
+
+  h2 {
+    @apply text-2xl;
+  }
+
+  h3 {
+    @apply text-lg font-bold break-all;
+  }
+
+  /* Un fieldset prend la largeur de son contenu le plus large : ici, la liste des thèmes. */
+  fieldset {
+    @apply min-w-0;
+  }
+}
+
+.colonnes-import {
+  @apply flex w-full flex-col gap-2 font-normal;
+}
+
+.colonne-import {
+  @apply flex flex-wrap items-center gap-x-3 gap-y-1 rounded-box border-2 border-neutral/30 bg-base-100 px-3 py-2;
+
+  label {
+    @apply flex min-w-0 flex-1 basis-56 items-baseline gap-2;
+
+    b {
+      @apply shrink-0 font-mono;
+    }
+
+    /* Le titre dit de quelle question il s'agit : deux lignes plutôt que coupé court. */
+    span {
+      @apply line-clamp-2 min-w-0 wrap-anywhere;
+    }
+
+    small {
+      @apply shrink-0 text-xs whitespace-nowrap text-base-content/70;
+    }
+  }
+
+  .select {
+    @apply w-full min-w-0 sm:w-64;
+  }
+
+  &[data-ignoree] {
+    @apply border-dashed opacity-70;
+  }
+}
+
+.bilan-import {
+  @apply flex flex-col gap-0.5 text-sm;
+
+  strong {
+    @apply text-base;
+  }
+}
+
+.details-ecartees {
+  @apply w-full text-sm;
+
+  summary {
+    @apply cursor-pointer font-semibold;
+  }
+
+  ol {
+    @apply mt-2 flex max-h-80 flex-col gap-2 overflow-y-auto pr-1;
+  }
+
+  li {
+    @apply flex flex-col border-l-2 border-neutral/30 pl-2;
+  }
+
+  span {
+    @apply wrap-anywhere text-base-content/80;
+  }
+}
+
 .puce[data-masque] {
   @apply border-dashed;
 }

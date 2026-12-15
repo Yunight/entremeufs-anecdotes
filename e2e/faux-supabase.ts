@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Route } from "@playwright/test";
+import { normaliser } from "../coulisses/import.ts";
 import { SUPABASE_E2E } from "../playwright.config.ts";
 import { type LigneTheme, themes } from "../src/themes.ts";
 
@@ -159,6 +160,8 @@ export type FauxSupabase = {
   themes: LigneTheme[];
   /** `lu` : faux si le navigateur ne nous a pas montré le fichier (voir `fichierEnvoye`). */
   dessins: Map<string, { type: string; contenu: Buffer; lu: boolean }>;
+  /** Taille de chaque lot reçu par l'import Excel. */
+  lotsImportes: number[];
 };
 
 /** Les thèmes de départ, tels que la migration les range. */
@@ -252,6 +255,7 @@ export async function fauxSupabase(
     changementsAdresse: [],
     themes: themesDeDepart(),
     dessins: new Map(),
+    lotsImportes: [],
     direct: {
       abonnees: () => abonnees.length,
       ajouter: (...nouvelles) => {
@@ -448,6 +452,36 @@ export async function fauxSupabase(
         fichierEnvoye(requete.headers()["content-type"] ?? "", requete.postDataBuffer()),
       );
       return route.fulfill({ json: { Key: `dessins/${nom}`, Id: nom }, headers: CORS });
+    }
+    // Import Excel : comme la base, réservé aux admins, sans rien ajouter de ce qu'elle a déjà.
+    if (chemin === "/rest/v1/rpc/importer_anecdotes") {
+      if (moi?.role !== "admin") {
+        return route.fulfill({
+          status: 403,
+          json: { code: "PT403", message: "Réservé aux admins" },
+        });
+      }
+      const { lignes } = requete.postDataJSON() as {
+        lignes: { envoi: string; theme: string; texte: string; cree_le: string | null }[];
+      };
+      etat.lotsImportes.push(lignes.length);
+      const cle = (l: { theme: string; texte: string }) => `${l.theme}\n${normaliser(l.texte)}`;
+      const deja = new Set(etat.lignes.map(cle));
+      let ajoutees = 0;
+      for (const l of lignes) {
+        if (deja.has(cle(l))) continue;
+        deja.add(cle(l));
+        etat.lignes.push({
+          ...ligne(etat.lignes.length + 1000),
+          id: crypto.randomUUID(),
+          envoi: l.envoi,
+          theme: l.theme,
+          texte: l.texte.trim(),
+          cree_le: l.cree_le ?? new Date().toISOString(),
+        });
+        ajoutees++;
+      }
+      return route.fulfill({ json: ajoutees });
     }
     if (chemin === "/rest/v1/rpc/statistiques") {
       const compte = new Map<string, { theme: string; statut: string; nombre: number }>();

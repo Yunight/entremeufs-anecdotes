@@ -388,5 +388,63 @@ do $$ begin
   assert (select count(*) from public.themes where actif and invite <> '') = 17, 'le public lit les thèmes';
 end $$;
 
+-- Import Excel : réservé aux admins, contrôlé, et sans rien ajouter de ce que la base a déjà.
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000001","email":"animatrice@exemple.fr"}';
+do $$
+declare
+  avant integer := (select count(*) from public.anecdotes);
+  e uuid := gen_random_uuid();
+begin
+  assert public.importer_anecdotes(jsonb_build_array(
+    jsonb_build_object('envoi', e, 'theme', 'colocation', 'texte', '  Ma coloc mangeait mes yaourts  ', 'cree_le', '2025-03-01T10:00:00+01:00'),
+    jsonb_build_object('envoi', e, 'theme', 'colocation', 'texte', 'ma coloc mangeait MES yaourts !', 'cree_le', null),
+    jsonb_build_object('envoi', e, 'theme', 'voisins', 'texte', 'Ma coloc mangeait mes yaourts', 'cree_le', '2999-01-01T00:00:00Z'),
+    jsonb_build_object('envoi', e, 'theme', 'ex', 'texte', 'IL EST PARTI avec mon chat…', 'cree_le', 'pas une date')
+  )) = 2, 'import : doublon du lot et anecdote déjà en base écartés';
+  assert (select count(*) from public.anecdotes) = avant + 2, 'deux anecdotes de plus';
+  assert (select cree_le from public.anecdotes where theme = 'colocation') = '2025-03-01T09:00:00Z',
+    'la date du tableur est gardée';
+  assert (select cree_le <= now() from public.anecdotes where theme = 'voisins' and texte like 'Ma coloc%'),
+    'une date à venir devient celle de l''import';
+  assert (select texte from public.anecdotes where theme = 'colocation') = 'Ma coloc mangeait mes yaourts',
+    'texte sans les espaces autour';
+  assert public.importer_anecdotes(jsonb_build_array(
+    jsonb_build_object('envoi', e, 'theme', 'colocation', 'texte', 'Ma coloc mangeait mes yaourts'))) = 0,
+    'importer deux fois n''ajoute rien';
+  begin perform public.importer_anecdotes('[{"envoi":"00000000-0000-4000-8000-000000000009","theme":"inconnu","texte":"x"}]');
+    raise exception 'thème inconnu accepté';
+  exception when sqlstate 'PT400' then null; end;
+  begin perform public.importer_anecdotes(jsonb_build_array(jsonb_build_object('envoi', e, 'theme', 'ex', 'texte', repeat('a', 30001))));
+    raise exception 'texte trop long accepté';
+  exception when sqlstate 'PT400' then null; end;
+  begin perform public.importer_anecdotes('[{"envoi":"pas-un-uuid","theme":"ex","texte":"x"}]');
+    raise exception 'envoi mal formé accepté';
+  exception when sqlstate 'PT400' then null; end;
+  begin perform public.importer_anecdotes((select jsonb_agg(jsonb_build_object('envoi', e, 'theme', 'ex', 'texte', 'n' || i)) from generate_series(1, 501) i));
+    raise exception 'lot trop gros accepté';
+  exception when sqlstate 'PT400' then null; end;
+  delete from public.anecdotes where theme = 'colocation' or texte like 'Ma coloc%';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000005","email":"editrice@exemple.fr"}';
+do $$ begin
+  begin perform public.importer_anecdotes('[{"envoi":"00000000-0000-4000-8000-000000000009","theme":"ex","texte":"x"}]');
+    raise exception 'l''éditrice importe';
+  exception when sqlstate 'PT403' then null; end;
+  begin perform prive.horodatage('2025-01-01');
+    raise exception 'horodatage ouverte';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin perform public.importer_anecdotes('[{"envoi":"00000000-0000-4000-8000-000000000009","theme":"ex","texte":"x"}]');
+    raise exception 'le public importe';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
 \o
 \echo 'Droits et dépôt : tout est bon.'
