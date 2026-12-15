@@ -65,7 +65,7 @@ test("une admin règle les thèmes du formulaire : modifier, ajouter, ordonner, 
   expect(envoye).toBeDefined();
   // WebKit cache à Playwright le fichier envoyé (voir `fichierEnvoye`) : le contenu se vérifie
   // sur les autres navigateurs.
-  if (browserName !== "webkit") expect(envoye!.contenu.length).toBeGreaterThan(100);
+  if (browserName !== "webkit") expect(envoye!.lu).toBe(true);
   await page.getByRole("button", { name: "Enregistrer" }).click();
   const nouveau = ligneTheme(page, "Mes collègues relous");
   await expect(nouveau).toBeVisible();

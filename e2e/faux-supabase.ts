@@ -205,22 +205,30 @@ function messageRealtime(
 }
 
 /** Le fichier d'un envoi `multipart/form-data` (Supabase Storage reçoit les Blob ainsi).
-    WebKit ne montre pas à Playwright le corps d'un envoi qui contient un fichier : on garde
-    alors un dessin de remplacement, pour que la suite du parcours (l'affichage) se vérifie. */
+    WebKit montre à Playwright les champs texte de l'envoi, mais pas le fichier : sans image
+    reconnaissable (signature webp ou png), on garde un dessin de remplacement, pour que la
+    suite du parcours (l'affichage) se vérifie quand même. */
 function fichierEnvoye(
   type: string,
   corps: Buffer | null,
 ): { type: string; contenu: Buffer; lu: boolean } {
   const limite = /boundary=(.+)$/.exec(type)?.[1];
-  if (!corps?.length) return { type: "image/webp", contenu: REMPLACANT, lu: false };
-  if (!limite) return { type, contenu: corps, lu: true };
-  const debutPartie = corps.indexOf("Content-Type: image/");
-  const typePartie = /Content-Type: (\S+)/.exec(
-    corps.subarray(debutPartie, debutPartie + 60).toString(),
-  )?.[1];
-  const debut = corps.indexOf("\r\n\r\n", debutPartie) + 4;
-  const fin = corps.indexOf(`\r\n--${limite}`, debut);
-  return { type: typePartie ?? "image/webp", contenu: corps.subarray(debut, fin), lu: true };
+  let fichier = corps ?? Buffer.alloc(0);
+  let typeFichier = type;
+  const debutPartie = fichier.indexOf("Content-Type: image/");
+  if (limite && debutPartie >= 0) {
+    typeFichier =
+      /Content-Type: (\S+)/.exec(fichier.subarray(debutPartie, debutPartie + 60).toString())?.[1] ??
+      "image/webp";
+    const debut = fichier.indexOf("\r\n\r\n", debutPartie) + 4;
+    fichier = fichier.subarray(debut, fichier.indexOf(`\r\n--${limite}`, debut));
+  }
+  const image =
+    (fichier.subarray(0, 4).toString("latin1") === "RIFF" &&
+      fichier.subarray(8, 12).toString("latin1") === "WEBP") ||
+    fichier.subarray(0, 8).equals(Buffer.from("\x89PNG\r\n\x1a\n", "latin1"));
+  if (!image) return { type: "image/webp", contenu: REMPLACANT, lu: false };
+  return { type: typeFichier, contenu: fichier, lu: true };
 }
 
 const REMPLACANT = readFileSync("src/dessins/coeur.webp");
