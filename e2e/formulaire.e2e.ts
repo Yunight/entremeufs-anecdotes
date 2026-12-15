@@ -21,6 +21,7 @@ const ligneTheme = (page: Page, titre: string) =>
 test("une admin règle les thèmes du formulaire : modifier, ajouter, ordonner, masquer, supprimer", async ({
   page,
   context,
+  browserName,
 }) => {
   const supabase = await fauxSupabase(context, [
     ligne(1, { theme: "dates", texte: "Il est venu avec sa mère" }),
@@ -60,9 +61,11 @@ test("une admin règle les thèmes du formulaire : modifier, ajouter, ordonner, 
   const choisi = page.locator("#choix-dessins input:checked");
   await expect(choisi).toHaveValue(/^\/dessins\/mes-collegues-relous-[0-9a-f]{8}\.(webp|png)$/);
   const dessin = await choisi.inputValue();
-  expect(supabase.dessins.get(dessin.slice("/dessins/".length))?.contenu.length).toBeGreaterThan(
-    100,
-  );
+  const envoye = supabase.dessins.get(dessin.slice("/dessins/".length));
+  expect(envoye).toBeDefined();
+  // WebKit cache à Playwright le fichier envoyé (voir `fichierEnvoye`) : le contenu se vérifie
+  // sur les autres navigateurs.
+  if (browserName !== "webkit") expect(envoye!.contenu.length).toBeGreaterThan(100);
   await page.getByRole("button", { name: "Enregistrer" }).click();
   const nouveau = ligneTheme(page, "Mes collègues relous");
   await expect(nouveau).toBeVisible();

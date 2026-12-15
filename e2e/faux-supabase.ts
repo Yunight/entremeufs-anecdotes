@@ -3,6 +3,7 @@
  * anecdotes avec ses filtres, statistiques, temps réel. Juste ce que la page demande, comme PostgREST le ferait.
  */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { BrowserContext, Route } from "@playwright/test";
 import { SUPABASE_E2E } from "../playwright.config.ts";
 import { type LigneTheme, themes } from "../src/themes.ts";
@@ -156,7 +157,8 @@ export type FauxSupabase = {
   };
   /** La table des thèmes du formulaire, et les dessins téléversés (nom → contenu). */
   themes: LigneTheme[];
-  dessins: Map<string, { type: string; contenu: Buffer }>;
+  /** `lu` : faux si le navigateur ne nous a pas montré le fichier (voir `fichierEnvoye`). */
+  dessins: Map<string, { type: string; contenu: Buffer; lu: boolean }>;
 };
 
 /** Les thèmes de départ, tels que la migration les range. */
@@ -202,18 +204,26 @@ function messageRealtime(
   ]);
 }
 
-/** Le fichier d'un envoi `multipart/form-data` (Supabase Storage reçoit les Blob ainsi). */
-function fichierEnvoye(type: string, corps: Buffer | null): { type: string; contenu: Buffer } {
+/** Le fichier d'un envoi `multipart/form-data` (Supabase Storage reçoit les Blob ainsi).
+    WebKit ne montre pas à Playwright le corps d'un envoi qui contient un fichier : on garde
+    alors un dessin de remplacement, pour que la suite du parcours (l'affichage) se vérifie. */
+function fichierEnvoye(
+  type: string,
+  corps: Buffer | null,
+): { type: string; contenu: Buffer; lu: boolean } {
   const limite = /boundary=(.+)$/.exec(type)?.[1];
-  if (!corps || !limite) return { type, contenu: corps ?? Buffer.alloc(0) };
+  if (!corps?.length) return { type: "image/webp", contenu: REMPLACANT, lu: false };
+  if (!limite) return { type, contenu: corps, lu: true };
   const debutPartie = corps.indexOf("Content-Type: image/");
   const typePartie = /Content-Type: (\S+)/.exec(
     corps.subarray(debutPartie, debutPartie + 60).toString(),
   )?.[1];
   const debut = corps.indexOf("\r\n\r\n", debutPartie) + 4;
   const fin = corps.indexOf(`\r\n--${limite}`, debut);
-  return { type: typePartie ?? "image/webp", contenu: corps.subarray(debut, fin) };
+  return { type: typePartie ?? "image/webp", contenu: corps.subarray(debut, fin), lu: true };
 }
+
+const REMPLACANT = readFileSync("src/dessins/coeur.webp");
 
 export async function fauxSupabase(
   context: BrowserContext,
