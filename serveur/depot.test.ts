@@ -67,7 +67,11 @@ test.each([
   ["pas un objet", "[]"],
   ["sans anecdotes", {}],
   ["liste vide", { anecdotes: [] }],
-  ["thème inconnu", { anecdotes: [{ theme: "inconnu", texte: "x" }] }],
+  ["identifiant de thème mal formé", { anecdotes: [{ theme: "../equipe", texte: "x" }] }],
+  [
+    "trop d'anecdotes",
+    { anecdotes: Array.from({ length: 21 }, (_, i) => ({ theme: `t${i}`, texte: "x" })) },
+  ],
   [
     "thème en double",
     {

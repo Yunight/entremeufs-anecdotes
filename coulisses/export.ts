@@ -1,5 +1,6 @@
 /** Export des anecdotes filtrées, en CSV (pour Excel ou Numbers) et en JSON. */
-import { type Anecdote, codePersonne, NOMS_STATUTS, titreTheme } from "./donnees.ts";
+import { titreTheme } from "./catalogue.ts";
+import { type Anecdote, codePersonne, NOMS_STATUTS } from "./donnees.ts";
 
 const ENTETES = [
   "Date",

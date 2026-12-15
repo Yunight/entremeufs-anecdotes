@@ -19,6 +19,7 @@ import {
   RESERVATION,
 } from "./bd.ts";
 import { garderBrouillon, lireBrouillon } from "./brouillon.ts";
+import { chargerThemes, mettreAJour } from "./catalogue.ts";
 import { oublierIdentifiant } from "./auteur.ts";
 import { EnvoiRefuse, envoyer, preparerEnvoi } from "./envoi.ts";
 
@@ -39,6 +40,10 @@ const confirmer = trouver<HTMLDialogElement>("confirmer");
 const piege = trouver<HTMLInputElement>("piege");
 const bd = trouver<HTMLDialogElement>("bd");
 const reserver = trouver<HTMLAnchorElement>("bd-reserver");
+
+// Les thèmes ont peut-être changé depuis les coulisses : la page se met à jour avant de s'animer.
+const aJour = await chargerThemes();
+if (aJour) mettreAJour(liste, panneau, aJour);
 
 const details = [...liste.querySelectorAll("details")];
 const champs = [...liste.querySelectorAll("textarea")];
@@ -213,7 +218,8 @@ liste.addEventListener("focusout", () => apaiser(false));
 
 for (const sticker of stickers) {
   sticker.addEventListener("click", () => {
-    const theme = details[Number(sticker.dataset.themeCible)];
+    const theme = details.find(({ dataset }) => dataset.slug === sticker.dataset.themeCible);
+    if (!theme) return;
     theme.open = true;
     if (ecrireToutDeSuite(theme)) return;
     theme.querySelector("summary")?.focus({ preventScroll: true });

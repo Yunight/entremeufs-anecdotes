@@ -5,13 +5,14 @@ La page « Raconte ton anecdote » du podcast Entre Meufs, avec sa propre base d
 - **`/`** : la page publique, celle du dépôt `entremeufs`, qui envoie désormais à notre API ;
 - **`/coulisses/`** : le tableau de bord de l'équipe pour lire, trier, chercher, annoter et
   exporter les anecdotes (toutes celles des filtres, ou une sélection cochée à la main). Les
-  longues histoires se lisent en entier, avec leur durée à voix haute.
+  longues histoires se lisent en entier, avec leur durée à voix haute. Les admins y règlent aussi les thèmes du
+  formulaire public (page **Formulaire**).
 
 Stack : Vite+ (TypeScript, Tailwind, daisyUI), Supabase (Postgres + connexion par e-mail), Vercel
 (site + fonctions `api/`). Choix et règles détaillés : [`docs/design.md`](docs/design.md).
 
 ```
-api/            fonctions Vercel : /api/anecdotes (dépôt), /api/reveil (anti-pause)
+api/            fonctions Vercel : /api/anecdotes (dépôt), /api/themes (thèmes à jour), /api/reveil (anti-pause)
 serveur/        leur code, testé
 src/            la page publique
 coulisses/      le tableau de bord
@@ -99,7 +100,8 @@ cp .env.example .env.local   # puis remplir avec un projet Supabase de test
 pnpm dev                     # page sur http://localhost:5173, coulisses sur /coulisses/
 ```
 
-En local, `/api/anecdotes` tourne dans Vite avec les mêmes variables.
+En local, `/api/anecdotes` et `/api/themes` tournent dans Vite avec les mêmes variables ; `/dessins/…`
+(dessins téléversés) est relayé vers le stockage Supabase.
 
 | Commande        | Ce qu'elle vérifie                                                        |
 | --------------- | ------------------------------------------------------------------------- |

@@ -1,6 +1,6 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import "./coulisses.css";
-import { themes } from "../src/themes.ts";
+import { lesThemes, themeDe, titreTheme, vignette } from "./catalogue.ts";
 import {
   type Anecdote,
   codePersonne,
@@ -9,7 +9,6 @@ import {
   NOMS_STATUTS,
   STATUTS,
   type Statut,
-  titreTheme,
 } from "./donnees.ts";
 import { brancherEquipe, COLONNES_MEMBRE, type Membre } from "./equipe.ts";
 import { enCsv, enJson, nomDeFichier } from "./export.ts";
@@ -20,6 +19,7 @@ import {
   filtresActifs,
   lireFiltres,
 } from "./filtres.ts";
+import { brancherFormulaire, chargerCatalogue } from "./formulaire.ts";
 import { quandRevenue, signalerNouveautes } from "./pastille.ts";
 import { supabase } from "./supabase.ts";
 
@@ -62,6 +62,8 @@ type Ecran = "chargement" | "connexion" | "refus" | "coulisses";
 const menu = trouver("menu");
 const pageEquipe = trouver("page-equipe");
 const pageProfil = trouver("page-profil");
+const pageFormulaire = trouver("page-formulaire");
+const ongletFormulaire = trouver("onglet-formulaire");
 const menuCompte = trouver<HTMLDetailsElement>("menu-compte");
 // Le menu du compte se ferme d'un clic ailleurs ou avec Échap, comme un vrai menu.
 document.addEventListener("click", (evenement) => {
@@ -80,7 +82,7 @@ function montrer(ecran: Ecran, nom?: string): void {
   refus.hidden = ecran !== "refus";
   menu.hidden = ecran !== "coulisses";
   if (ecran === "coulisses") afficherPage();
-  else for (const page of [tableau, pageEquipe, pageProfil]) page.hidden = true;
+  else for (const page of [tableau, pageEquipe, pageProfil, pageFormulaire]) page.hidden = true;
   compte.hidden = !nom;
   trouver("compte-nom").textContent = nom ?? "";
   // Pour qui n'est pas de l'équipe, pas de profil à ouvrir : seulement « Déconnexion ».
@@ -88,11 +90,13 @@ function montrer(ecran: Ecran, nom?: string): void {
   menuCompte.open = false;
 }
 
-// ---------- Pages : Anecdotes, Équipe, Mon profil (selon l'ancre de l'adresse) ----------
+// ---------- Pages : Anecdotes, Équipe, Formulaire, Mon profil (selon l'ancre de l'adresse) ----------
 
-type Page = "anecdotes" | "equipe" | "profil";
+type Page = "anecdotes" | "equipe" | "formulaire" | "profil";
 function pageDemandee(): Page {
   const ancre = location.hash.slice(1);
+  // Le formulaire public ne se règle que par une admin.
+  if (ancre === "formulaire") return moi?.role === "admin" ? ancre : "anecdotes";
   return ancre === "equipe" || ancre === "profil" ? ancre : "anecdotes";
 }
 
@@ -108,11 +112,35 @@ const equipe = brancherEquipe({
   },
 });
 
+const formulairePublic = brancherFormulaire({
+  trouver,
+  signaler,
+  demanderConfirmation,
+  moi: () => moi,
+  quandThemesChangent: () => {
+    construirePuces();
+    afficherFiltres();
+    // Les cartes déjà affichées prennent le nouveau titre et le nouveau dessin.
+    for (const carte of liste.querySelectorAll<HTMLElement>(".carte")) {
+      const anecdote = anecdoteDe.get(carte);
+      const theme = anecdote && themeDe(anecdote.theme);
+      if (!theme) continue;
+      const titre = carte.querySelector(".carte-theme");
+      if (titre) titre.textContent = theme.titre;
+      const dessin = carte.querySelector<HTMLImageElement>(".carte-dessin");
+      if (dessin) dessin.src = vignette(theme.dessin);
+    }
+    void chargerStatistiques();
+  },
+});
+
 function afficherPage(): void {
   const page = pageDemandee();
   tableau.hidden = page !== "anecdotes";
   pageEquipe.hidden = page !== "equipe";
   pageProfil.hidden = page !== "profil";
+  pageFormulaire.hidden = page !== "formulaire";
+  ongletFormulaire.hidden = moi?.role !== "admin";
   for (const lien of document.querySelectorAll<HTMLAnchorElement>("[data-page]")) {
     if (lien.dataset.page === page) lien.ariaCurrent = "page";
     else lien.ariaCurrent = null;
@@ -120,6 +148,7 @@ function afficherPage(): void {
   menuCompte.open = false;
   if (page === "equipe") void equipe.afficherEquipe();
   if (page === "profil") equipe.afficherProfil();
+  if (page === "formulaire") void formulairePublic.afficher();
 }
 
 window.addEventListener("hashchange", () => {
@@ -244,31 +273,42 @@ trouver("deconnexion").addEventListener("click", () => {
 
 let filtres = lireFiltres(location.search);
 
-const puces = themes.map(({ slug, titre, dessin }) => {
-  const label = document.createElement("label");
-  label.className = "puce";
-  const case_ = Object.assign(document.createElement("input"), {
-    type: "checkbox",
-    name: "themes",
-    value: slug,
+type Puce = { slug: string; label: HTMLLabelElement; case_: HTMLInputElement; nombre: HTMLElement };
+let puces: Puce[] = [];
+
+/** Une puce par thème, masqués compris : leurs anecdotes restent à trier. */
+function construirePuces(): void {
+  const zone = trouver("themes");
+  zone.replaceChildren();
+  puces = lesThemes().map(({ slug, titre, dessin, actif }) => {
+    const label = document.createElement("label");
+    label.className = "puce";
+    label.toggleAttribute("data-masque", !actif);
+    if (!actif) label.title = "Masqué du formulaire";
+    const case_ = Object.assign(document.createElement("input"), {
+      type: "checkbox",
+      name: "themes",
+      value: slug,
+    });
+    const image = Object.assign(document.createElement("img"), {
+      src: vignette(dessin),
+      alt: "",
+      width: 32,
+      height: 32,
+    });
+    const nom = document.createElement("span");
+    nom.textContent = titre;
+    const nombre = document.createElement("span");
+    nombre.className = "puce-nombre";
+    label.append(case_, image, nom, nombre);
+    zone.append(label);
+    // L'état choisi passe par un attribut (et non `:has(:checked)` en CSS) : visible sur tous les
+    // téléphones, même ceux dont le navigateur ne connaît pas `:has`.
+    case_.addEventListener("change", () => label.toggleAttribute("data-choisie", case_.checked));
+    return { slug, label, case_, nombre };
   });
-  const image = Object.assign(document.createElement("img"), {
-    src: new URL(`./vignettes/${dessin}.webp`, import.meta.url).href,
-    alt: "",
-    width: 32,
-    height: 32,
-  });
-  const nom = document.createElement("span");
-  nom.textContent = titre;
-  const nombre = document.createElement("span");
-  nombre.className = "puce-nombre";
-  label.append(case_, image, nom, nombre);
-  trouver("themes").append(label);
-  // L'état choisi passe par un attribut (et non `:has(:checked)` en CSS) : visible sur tous les
-  // téléphones, même ceux dont le navigateur ne connaît pas `:has`.
-  case_.addEventListener("change", () => label.toggleAttribute("data-choisie", case_.checked));
-  return { slug, label, case_, nombre };
-});
+}
+construirePuces();
 
 /** Remplit le formulaire de filtres depuis l'état. */
 function afficherFiltres(): void {
@@ -496,9 +536,9 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
   };
   carte.dataset.id = anecdote.id;
   anecdoteDe.set(carte, anecdote);
-  const theme = themes.find(({ slug }) => slug === anecdote.theme);
+  const theme = themeDe(anecdote.theme);
   const dessin = q<HTMLImageElement>(".carte-dessin");
-  if (theme) dessin.src = new URL(`./vignettes/${theme.dessin}.webp`, import.meta.url).href;
+  if (theme) dessin.src = vignette(theme.dessin);
   else dessin.remove();
   q(".carte-theme").textContent = titreTheme(anecdote.theme);
   const date = q<HTMLTimeElement>(".carte-date");
@@ -1044,6 +1084,8 @@ async function entrer(id: string, email: string): Promise<void> {
   montrer("coulisses", moi.nom);
   if (ouvert) return;
   ouvert = true;
+  // Les thèmes à jour (ajoutés, renommés, masqués) : sinon, ceux écrits dans le code.
+  if (await chargerCatalogue()) construirePuces();
   afficherFiltres();
   ecouter();
   await Promise.all([chargerStatistiques(), charger()]);

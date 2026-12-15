@@ -151,10 +151,11 @@ test("au clavier : ouvrir un thème, écrire, envoyer", async ({ page, envois, i
 test("toucher un sticker ouvre son thème", async ({ page }) => {
   await page.goto("./");
   const sticker = page.locator(".sticker").first();
-  const cible = Number(await sticker.getAttribute("data-theme-cible"));
+  const slug = await sticker.getAttribute("data-theme-cible");
+  const cible = page.locator(`#themes details[data-slug="${slug}"]`);
   await sticker.click();
-  await expect(theme(page, cible).champ).toBeVisible();
-  await expect(theme(page, cible).titre).toBeInViewport();
+  await expect(cible.locator("textarea")).toBeVisible();
+  await expect(cible.locator("summary")).toBeInViewport();
 });
 
 test("refus du serveur (trop d'envois) : son message, et le texte est toujours là", async ({

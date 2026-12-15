@@ -4,7 +4,7 @@
  */
 import { createHmac } from "node:crypto";
 import { TEXTE_MAX } from "../src/limites.js";
-import { themes } from "../src/themes.js";
+import { SLUG, THEMES_MAX } from "../src/themes.js";
 
 export type Reglages = {
   /** Adresse du projet Supabase, `https://xxxx.supabase.co`. */
@@ -23,7 +23,6 @@ export type Anecdote = { theme: string; texte: string };
  */
 const CORPS_MAX = 1_200_000;
 const DELAI_MAX_MS = 10_000;
-const SLUGS = new Set(themes.map(({ slug }) => slug));
 
 export const MESSAGES = {
   invalide: "Ça n'est pas parti : recharge la page et réessaie, ton texte est gardé.",
@@ -50,7 +49,7 @@ export function reglagesDepuis(env: Record<string, string | undefined>): Reglage
 export function lireAnecdotes(donnees: unknown): Anecdote[] | null {
   if (typeof donnees !== "object" || donnees === null || !("anecdotes" in donnees)) return null;
   const { anecdotes } = donnees;
-  if (!Array.isArray(anecdotes) || anecdotes.length === 0 || anecdotes.length > SLUGS.size) {
+  if (!Array.isArray(anecdotes) || anecdotes.length === 0 || anecdotes.length > THEMES_MAX) {
     return null;
   }
   const vus = new Set<string>();
@@ -58,7 +57,8 @@ export function lireAnecdotes(donnees: unknown): Anecdote[] | null {
   for (const anecdote of anecdotes as unknown[]) {
     if (typeof anecdote !== "object" || anecdote === null) return null;
     const { theme, texte } = anecdote as Record<string, unknown>;
-    if (typeof theme !== "string" || !SLUGS.has(theme) || vus.has(theme)) return null;
+    // Thème inconnu ou masqué : c'est la base qui refuse (elle a la liste à jour).
+    if (typeof theme !== "string" || !SLUG.test(theme) || vus.has(theme)) return null;
     if (typeof texte !== "string") return null;
     const propre = texte.trim();
     if (!propre || propre.length > TEXTE_MAX) return null;
@@ -121,6 +121,13 @@ function adresseIp(requete: Request): string {
   return cleDAdresse(transmise || requete.headers.get("x-real-ip") || "inconnue");
 }
 
+/** Les nouvelles clés (`sb_secret_…`) vont dans `apikey` seul, les anciennes aussi en `Bearer`. */
+export function entetesSupabase(cle: string): Record<string, string> {
+  const entetes: Record<string, string> = { apikey: cle, "content-type": "application/json" };
+  if (!cle.startsWith("sb_")) entetes.authorization = `Bearer ${cle}`;
+  return entetes;
+}
+
 function repondre(statut: number, corps: Record<string, unknown>): Response {
   return Response.json(corps, { status: statut, headers: { "cache-control": "no-store" } });
 }
@@ -162,12 +169,7 @@ export async function deposer(
     return refuser(500, MESSAGES.panne);
   }
 
-  // Les nouvelles clés (`sb_secret_…`) vont dans `apikey` seul, les anciennes aussi en `Bearer`.
-  const entetes: Record<string, string> = {
-    apikey: reglages.cle,
-    "content-type": "application/json",
-  };
-  if (!reglages.cle.startsWith("sb_")) entetes.authorization = `Bearer ${reglages.cle}`;
+  const entetes = entetesSupabase(reglages.cle);
 
   let reponse: Response;
   try {

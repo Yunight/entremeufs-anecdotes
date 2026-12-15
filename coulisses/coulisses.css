@@ -43,6 +43,13 @@ h2 {
 .bandeau {
   /* Collé en haut seulement sur grand écran : sur téléphone, il laisse la place à la lecture. */
   @apply top-0 z-10 min-h-0 gap-2 border-b-4 border-neutral bg-primary px-3 py-2 sm:sticky sm:px-8;
+  /* Très petit téléphone : les onglets passent sur une deuxième ligne, sous le logo et le compte. */
+  @apply max-[25rem]:flex-wrap;
+
+  > .navbar-start,
+  > .navbar-end {
+    @apply max-[25rem]:w-auto max-[25rem]:flex-1;
+  }
 }
 
 .bandeau-titre {
@@ -58,9 +65,9 @@ h2 {
   }
 }
 
-/* Onglets Anecdotes, Équipe (tabs de daisyUI) : la page ouverte est en noir. */
+/* Onglets Anecdotes, Équipe, Formulaire (tabs de daisyUI) : la page ouverte est en noir. */
 .menu-haut {
-  @apply bg-transparent p-0;
+  @apply bg-transparent p-0 max-[25rem]:order-last max-[25rem]:w-full max-[25rem]:justify-center;
 
   .tab {
     @apply h-9 px-2.5 font-titre text-base text-base-content uppercase sm:px-4 sm:text-lg;
@@ -151,6 +158,85 @@ h2 {
 
 .membre-role-admin {
   @apply badge-neutral;
+}
+
+/* Page Formulaire : les thèmes du formulaire public. */
+.ligne-theme {
+  @apply flex-nowrap max-sm:flex-wrap;
+
+  > img {
+    @apply size-12 shrink-0 rounded-md bg-(--papier-dessin) object-contain;
+  }
+
+  .membre-identite span {
+    @apply line-clamp-2 whitespace-normal;
+  }
+
+  &[data-masque] {
+    @apply border-dashed;
+
+    > img,
+    strong {
+      @apply opacity-60;
+    }
+  }
+
+  .membre-actions {
+    @apply max-sm:ml-auto;
+  }
+}
+
+.choix-dessins {
+  @apply grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-2;
+}
+
+.choix-dessin {
+  @apply relative grid cursor-pointer place-items-center rounded-box border-2 border-neutral/30 bg-(--papier-dessin) p-1;
+
+  img {
+    @apply aspect-square w-full object-contain;
+  }
+
+  &:has(:checked) {
+    @apply border-[3px] border-neutral shadow-[0.2rem_0.2rem_0_var(--ombre)];
+
+    &::after {
+      @apply absolute -top-2 -left-2 grid size-5 place-items-center rounded-full bg-neutral text-xs text-neutral-content;
+      content: "✓";
+    }
+  }
+
+  &:has(:focus-visible) {
+    @apply outline-2 outline-offset-2 outline-neutral;
+  }
+}
+
+.panneau fieldset.champ legend {
+  @apply mb-1;
+}
+
+.televerser {
+  @apply mt-2 self-start border-neutral;
+
+  &:has(:focus-visible) {
+    @apply outline-2 outline-offset-2 outline-neutral;
+  }
+}
+
+.panneau .champ-case {
+  @apply flex-row items-center gap-3 self-end py-2;
+}
+
+.formulaire-actions {
+  @apply flex flex-wrap gap-2;
+
+  #supprimer-theme {
+    @apply sm:ml-auto;
+  }
+}
+
+.puce[data-masque] {
+  @apply border-dashed;
 }
 
 main {

@@ -144,10 +144,11 @@ test("au doigt, toucher un sticker ouvre aussi le clavier dans son thème", asyn
   test.skip(!isMobile, "seulement au doigt");
   await page.goto("./");
   const sticker = page.locator(".sticker").first();
-  const cible = Number(await sticker.getAttribute("data-theme-cible"));
+  const slug = await sticker.getAttribute("data-theme-cible");
+  const cible = page.locator(`#themes details[data-slug="${slug}"]`);
   await sticker.tap();
-  await expect(theme(page, cible).champ).toBeFocused();
-  await expect(theme(page, cible).titre).toBeInViewport();
+  await expect(cible.locator("textarea")).toBeFocused();
+  await expect(cible.locator("summary")).toBeInViewport();
 });
 
 test("à la souris, ouvrir un thème ne place pas le curseur dans le champ", async ({

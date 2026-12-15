@@ -1,4 +1,5 @@
 import { type BrowserContext, expect, type Page, test as base } from "@playwright/test";
+import { themes } from "../src/themes.ts";
 
 /** Adresse qu'un test essaie de contacter pour vérifier que la CSP la bloque. */
 export const ESPION = "https://example.com/espion";
@@ -24,6 +25,8 @@ export async function couperApi(context: BrowserContext): Promise<Envois> {
     envois.push(new URLSearchParams(anecdotes.map(({ theme, texte }) => [theme, texte])));
     await route.fulfill({ status: 201, json: { ok: true } });
   });
+  // Les thèmes à jour (`/api/themes`) : par défaut, ceux écrits dans la page.
+  await context.route("**/api/themes", (route) => route.fulfill({ json: { themes } }));
   await context.route("https://books.google.fr/**", (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: "<title>BD</title>" }),
   );
@@ -52,6 +55,7 @@ export const test = base.extend<{ envois: Envois }>({
       const attendu =
         url.includes("/api/anecdotes") ||
         url.includes("/api/equipe") ||
+        url.includes("/api/themes") ||
         url.startsWith("https://e2e.supabase.co/") ||
         message.text().includes(ESPION);
       if (message.type() === "error" && !attendu) {

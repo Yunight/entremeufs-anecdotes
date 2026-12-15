@@ -30,7 +30,7 @@ test("les filtres font l'aller-retour par l'adresse", () => {
 test("une adresse bricolée est ignorée plutôt que d'envoyer n'importe quoi à la base", () => {
   expect(
     lireFiltres(
-      "?themes=ex,inconnu,dates&statut=supprimee&du=hier&au=2026-13&envoi=1;drop&personne=moi&tri=x",
+      "?themes=ex,DROP;,dates&statut=supprimee&du=hier&au=2026-13&envoi=1;drop&personne=moi&tri=x",
     ),
   ).toEqual({ ...AUCUN_FILTRE, themes: ["ex", "dates"] });
 });

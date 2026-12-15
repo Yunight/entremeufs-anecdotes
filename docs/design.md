@@ -27,8 +27,11 @@ Vercel Cron (chaque jour) ──▶ /api/reveil ──▶ une requête à la bas
 ```
 
 - Le public ne parle jamais à la base : seule la fonction Vercel (`serveur/depot.ts`) connaît la clé
-  secrète. Elle vérifie l'envoi (thèmes connus, 1 à 30 000 signes), refuse les autres sites, et
-  limite à 5 envois par adresse en 10 minutes.
+  secrète. Elle vérifie l'envoi (1 à 30 000 signes ; la base refuse un thème inconnu ou masqué),
+  refuse les autres sites, et limite à 5 envois par adresse en 10 minutes.
+- Les thèmes à jour arrivent par `/api/themes` (`serveur/themes.ts`, gardé 15 s en cache par
+  Vercel) ; les dessins téléversés, par `/dessins/…`, que `vercel.json` prend au stockage Supabase.
+  Le public ne contacte toujours que notre site.
 - Cette limite garde une empreinte de l'adresse IP (HMAC avec un sel, changée chaque jour), jamais
   l'adresse, dans une table sans lien avec les anecdotes, effacée au bout d'un jour.
 - La base elle-même refuse tout le reste (`supabase/migrations`) : seule l'équipe lit, personne ne
@@ -104,12 +107,17 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
   ou en JSON. Une cellule qui commence par `=`, `+`, `-` ou `@` est désamorcée, pour qu'une
   anecdote piégée ne devienne pas une formule Excel.
 - 50 anecdotes à la fois, « Voir plus » pour la suite.
-- Menu du haut : **Anecdotes**, **Équipe** ; en haut à droite, son nom d'affichage, qui ouvre
+- Menu du haut : **Anecdotes**, **Équipe**, **Formulaire** (admins) ; en haut à droite, son nom d'affichage, qui ouvre
   **Mon profil** (changer son nom, ou son adresse après confirmation par un lien).
 - Deux rôles. **Éditeur** : tout sur les anecdotes (lire, trier, annoter, exporter, supprimer).
   **Admin** : en plus, ajouter un membre (adresse, nom d'affichage, rôle), changer un rôle,
   retirer quelqu'un (son compte est supprimé, les anecdotes restent). La base garde toujours au
   moins une admin, et un éditeur ne peut pas changer son propre rôle.
+- **Formulaire** (admins) : les thèmes du formulaire public. Ajouter, modifier (titre, sous-titre,
+  question du champ vide, dessin, animation), monter ou descendre, masquer, supprimer un thème qui
+  n'a encore reçu aucune anecdote (sinon : le masquer). Le dessin se choisit parmi ceux du site ou
+  se téléverse : réduit à 600 px et converti en WebP dans le navigateur, rangé dans le stockage
+  Supabase (dossier public `dessins`, écrit par les admins seulement). En ligne en moins d'une minute.
 
 ## Identité
 
@@ -130,12 +138,11 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
 
 ## Modifier la page
 
-- Thèmes, sous-titres, dessins : `src/themes.ts`. Ils sont écrits dans la page à la construction
-  (`src/rendu.ts`), pour que rien ne bouge au chargement. Chaque thème porte un identifiant (`slug`,
-  le nom de son dessin) qui doit exister dans la table `themes` : ajouter un thème, c'est l'ajouter
-  aux deux (une nouvelle migration pour la base). Un test vérifie qu'ils correspondent.
-- Arrêter un thème sans perdre ses anecdotes : le retirer de `src/themes.ts` et passer `actif` à
-  `false` dans la table `themes`.
+- Thèmes : depuis les coulisses, page **Formulaire**. La table `themes` a le dernier mot.
+  `src/themes.ts` garde les thèmes de départ, écrits dans la page à la construction (`src/rendu.ts`)
+  pour un affichage immédiat ; au chargement, la page demande `/api/themes` et ne se réécrit que si
+  quelque chose a changé (sinon, ou sans réponse en 2,5 s, elle garde ceux de la construction).
+- Arrêter un thème sans perdre ses anecdotes : le masquer (interrupteur « Visible »).
 - Ouverture à toutes (`POUR_TOUS`), lien « Je réserve », date de fin et règle « une fois par jour » de l'annonce de la BD : `src/bd.ts`.
   Textes et dessins de la modale : `index.html` (`#bd`).
 - Mouvements des dessins : `src/animations.ts`.

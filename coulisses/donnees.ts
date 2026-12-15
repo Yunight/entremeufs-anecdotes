@@ -1,5 +1,4 @@
 /** Forme des données des coulisses, telles que Supabase les renvoie. */
-import { themes } from "../src/themes.ts";
 
 export const STATUTS = ["nouvelle", "retenue", "lue", "ecartee"] as const;
 export type Statut = (typeof STATUTS)[number];
@@ -44,12 +43,6 @@ export function codePersonne(auteur: string): string {
     n = Math.floor(n / ALPHABET.length);
   }
   return code;
-}
-
-const TITRES = new Map(themes.map(({ slug, titre }) => [slug, titre]));
-
-export function titreTheme(slug: string): string {
-  return TITRES.get(slug) ?? slug;
 }
 
 /** Lecture à voix haute : environ 150 mots par minute. */

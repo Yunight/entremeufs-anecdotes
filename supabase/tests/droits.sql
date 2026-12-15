@@ -140,8 +140,7 @@ begin
   begin insert into public.equipe (user_id, email, nom) values ('00000000-0000-4000-8000-000000000002', 'curieuse@exemple.fr', 'Intruse');
     raise exception 'l''équipe s''agrandit seule';
   exception when insufficient_privilege then null; end;
-  begin update public.themes set actif = false; raise exception 'thèmes modifiables';
-  exception when insufficient_privilege then null; end;
+  -- Les thèmes : voir plus bas, « Thèmes du formulaire ».
 
   delete from public.anecdotes where id = cible;
   assert (select count(*) from public.anecdotes) = 9, 'suppression';
@@ -320,6 +319,72 @@ reset role;
 do $$ begin
   assert (select count(*) from public.anecdotes where recherche @@ websearch_to_tsquery('public.francais', 'ete seville')) = 1, 'sans accents';
   assert (select count(*) from public.anecdotes where recherche @@ websearch_to_tsquery('public.francais', 'catastrophé')) = 1, 'avec accents';
+end $$;
+
+-- Thèmes du formulaire : tout le monde les lit, seules les admins les changent.
+do $$ begin
+  assert (select invite from public.themes where slug = 'ex') = 'Alors, il a fait quoi ?', 'questions reprises du code';
+  assert (select count(*) from public.themes where dessin = slug) = 10, 'chaque thème garde son dessin';
+end $$;
+do $$ begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000001","email":"animatrice@exemple.fr"}', true);
+  insert into public.themes (slug, titre, sous_titre, invite, dessin, mouvement, ordre)
+    values ('mes-collegues', 'Mes collègues', 'Au bureau', 'Raconte', '/dessins/collegues-1a2b.webp', 'danse', 11);
+  update public.themes set titre = 'Les exs, encore', ordre = 12 where slug = 'ex';
+  assert (select titre from public.themes where slug = 'ex') = 'Les exs, encore', 'l''admin renomme';
+  delete from public.themes where slug = 'mes-collegues';
+  assert not exists (select 1 from public.themes where slug = 'mes-collegues'), 'l''admin supprime un thème vide';
+  -- Un thème qui a des anecdotes ne se supprime pas : on le masque.
+  begin delete from public.themes where slug = 'ex';
+    raise exception 'thème avec anecdotes supprimé';
+  exception when foreign_key_violation then null; end;
+  begin update public.themes set slug = 'autre' where slug = 'dates';
+    raise exception 'identifiant changé';
+  exception when insufficient_privilege then null; end;
+  begin update public.themes set dessin = 'https://ailleurs.example/x.webp' where slug = 'dates';
+    raise exception 'dessin venu d''ailleurs accepté';
+  exception when check_violation then null; end;
+  begin update public.themes set mouvement = 'tourbillon' where slug = 'dates';
+    raise exception 'animation inconnue acceptée';
+  exception when check_violation then null; end;
+  begin update public.themes set titre = '   ' where slug = 'dates';
+    raise exception 'titre vide accepté';
+  exception when check_violation then null; end;
+  begin insert into public.themes (slug, titre, ordre) values ('Majuscules', 'x', 13);
+    raise exception 'identifiant mal formé accepté';
+  exception when check_violation then null; end;
+end $$;
+update public.themes set titre = 'Les exs de la muerte', ordre = 1 where slug = 'ex';
+
+-- L'éditrice (redevenue éditrice : promue plus haut), une personne hors équipe et le public ne
+-- changent rien.
+update public.equipe set role = 'editeur' where user_id = '00000000-0000-4000-8000-000000000005';
+do $$
+declare
+  qui text;
+begin
+  foreach qui in array array['00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000002'] loop
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', qui, 'email', 'x@exemple.fr')::text, true);
+    update public.themes set titre = 'piraté' where slug = 'dates';
+    delete from public.themes where slug = 'dates';
+    begin insert into public.themes (slug, titre, ordre) values ('pirate', 'Piraté', 99);
+      raise exception 'insertion acceptée pour %', qui;
+    exception when insufficient_privilege then null; end;
+    reset role;
+  end loop;
+  set local role anon;
+  begin update public.themes set titre = 'piraté' where slug = 'dates';
+    raise exception 'le public modifie un thème';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  assert (select titre from public.themes where slug = 'dates') = 'Les pires dates', 'thème intact';
+end $$;
+-- Le public lit toujours les thèmes, avec leurs nouveaux champs.
+do $$ begin
+  set local role anon;
+  assert (select count(*) from public.themes where actif and invite <> '') = 10, 'le public lit les thèmes';
 end $$;
 
 \o

@@ -3,7 +3,7 @@
  * rechargée montre la même sélection.
  */
 import { STATUTS, type Statut } from "./donnees.ts";
-import { themes } from "../src/themes.ts";
+import { SLUG } from "../src/themes.ts";
 
 export type Tri = "recent" | "ancien";
 
@@ -35,7 +35,6 @@ export const AUCUN_FILTRE: Filtres = {
   tri: "recent",
 };
 
-const SLUGS = new Set(themes.map(({ slug }) => slug));
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,7 +48,7 @@ export function lireFiltres(adresse: string): Filtres {
   const personne = p.get("personne") ?? "";
   return {
     texte: (p.get("q") ?? "").trim(),
-    themes: (p.get("themes") ?? "").split(",").filter((slug) => SLUGS.has(slug)),
+    themes: (p.get("themes") ?? "").split(",").filter((slug) => SLUG.test(slug)),
     statut: (STATUTS as readonly string[]).includes(statut) ? (statut as Statut) : "",
     favori: p.get("favori") === "1",
     du: DATE.test(du) ? du : "",

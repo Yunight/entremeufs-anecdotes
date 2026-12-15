@@ -21,6 +21,9 @@
       <nav id="menu" class="navbar-center tabs tabs-box menu-haut" aria-label="Coulisses" hidden>
         <a class="tab" href="#anecdotes" data-page="anecdotes">Anecdotes</a>
         <a class="tab" href="#equipe" data-page="equipe">Équipe</a>
+        <a id="onglet-formulaire" class="tab" href="#formulaire" data-page="formulaire" hidden
+          >Formulaire</a
+        >
       </nav>
       <div id="compte" class="navbar-end" hidden>
         <details id="menu-compte" class="dropdown dropdown-end compte-menu">
@@ -261,6 +264,69 @@
           </p>
           <p id="etat-adresse" class="etat" role="status" hidden></p>
         </form>
+      </section>
+
+      <!-- Le formulaire public : ses thèmes, réglés par les admins. -->
+      <section id="page-formulaire" class="page" aria-labelledby="formulaire-titre" hidden>
+        <h1 id="formulaire-titre">Le formulaire</h1>
+        <p class="page-intro">
+          Les thèmes proposés au public, dans cet ordre. Un changement est en ligne en moins d'une
+          minute.
+          <a href="/" target="_blank" rel="noopener" class="link">Voir le formulaire ↗</a>
+        </p>
+        <button id="ajouter-theme" class="btn btn-neutral self-start" type="button">
+          + Ajouter un thème
+        </button>
+        <form id="form-theme" class="panneau" novalidate hidden>
+          <h2 id="form-theme-titre" tabindex="-1">Nouveau thème</h2>
+          <label class="champ">
+            <span>Titre</span>
+            <input name="titre" class="input w-full" maxlength="120" autocomplete="off" required />
+          </label>
+          <label class="champ">
+            <span>Sous-titre <small class="font-normal">(facultatif, sous le titre)</small></span>
+            <textarea name="sous_titre" class="textarea w-full" rows="2" maxlength="300"></textarea>
+          </label>
+          <label class="champ">
+            <span>Question dans le champ vide</span>
+            <input
+              name="invite"
+              class="input w-full"
+              maxlength="200"
+              autocomplete="off"
+              placeholder="Alors, il a fait quoi ?"
+            />
+          </label>
+          <fieldset class="champ">
+            <legend>Dessin</legend>
+            <div id="choix-dessins" class="choix-dessins"></div>
+            <label class="btn btn-sm btn-ghost televerser">
+              <input id="televerser" type="file" accept="image/*" class="sr-only" />
+              Téléverser un dessin…
+            </label>
+            <p class="aide">Une image carrée sur fond transparent rend le mieux.</p>
+          </fieldset>
+          <div class="panneau-champs">
+            <label class="champ">
+              <span>Animation du dessin</span>
+              <select name="mouvement" class="select w-full"></select>
+            </label>
+            <label class="champ champ-case">
+              <input name="actif" type="checkbox" class="toggle" checked />
+              <span>Visible sur le formulaire</span>
+            </label>
+          </div>
+          <div class="formulaire-actions">
+            <button class="btn btn-neutral">Enregistrer</button>
+            <button id="annuler-theme" class="btn btn-ghost" type="button">Annuler</button>
+            <button id="supprimer-theme" class="btn btn-ghost text-error" type="button" hidden>
+              Supprimer le thème
+            </button>
+          </div>
+          <p id="etat-theme" class="etat" role="status" hidden></p>
+        </form>
+        <p id="erreur-formulaire" class="alert alert-error" role="alert" hidden></p>
+        <ol id="liste-themes" class="membres" aria-label="Thèmes du formulaire"></ol>
       </section>
     </main>
 

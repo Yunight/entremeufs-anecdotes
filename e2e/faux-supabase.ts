@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import type { BrowserContext, Route } from "@playwright/test";
 import { SUPABASE_E2E } from "../playwright.config.ts";
+import { type LigneTheme, themes } from "../src/themes.ts";
 
 export type Ligne = {
   id: string;
@@ -153,7 +154,24 @@ export type FauxSupabase = {
     modifier: (id: string, changement: Partial<Ligne>) => void;
     supprimer: (id: string) => void;
   };
+  /** La table des thèmes du formulaire, et les dessins téléversés (nom → contenu). */
+  themes: LigneTheme[];
+  dessins: Map<string, { type: string; contenu: Buffer }>;
 };
+
+/** Les thèmes de départ, tels que la migration les range. */
+export function themesDeDepart(): LigneTheme[] {
+  return themes.map((t, i) => ({
+    slug: t.slug,
+    titre: t.titre,
+    sous_titre: t.sousTitre ?? null,
+    invite: t.invite,
+    dessin: t.dessin,
+    mouvement: t.mouvement,
+    ordre: i + 1,
+    actif: true,
+  }));
+}
 
 type Abonnee = { envoyer: (message: string) => void; sujet: string; liaison: number };
 
@@ -184,6 +202,19 @@ function messageRealtime(
   ]);
 }
 
+/** Le fichier d'un envoi `multipart/form-data` (Supabase Storage reçoit les Blob ainsi). */
+function fichierEnvoye(type: string, corps: Buffer | null): { type: string; contenu: Buffer } {
+  const limite = /boundary=(.+)$/.exec(type)?.[1];
+  if (!corps || !limite) return { type, contenu: corps ?? Buffer.alloc(0) };
+  const debutPartie = corps.indexOf("Content-Type: image/");
+  const typePartie = /Content-Type: (\S+)/.exec(
+    corps.subarray(debutPartie, debutPartie + 60).toString(),
+  )?.[1];
+  const debut = corps.indexOf("\r\n\r\n", debutPartie) + 4;
+  const fin = corps.indexOf(`\r\n--${limite}`, debut);
+  return { type: typePartie ?? "image/webp", contenu: corps.subarray(debut, fin) };
+}
+
 export async function fauxSupabase(
   context: BrowserContext,
   lignes: Ligne[] = [],
@@ -201,6 +232,8 @@ export async function fauxSupabase(
     lectures: 0,
     membres: equipe.map((m) => (typeof m === "string" ? membre(m) : { ...m })),
     changementsAdresse: [],
+    themes: themesDeDepart(),
+    dessins: new Map(),
     direct: {
       abonnees: () => abonnees.length,
       ajouter: (...nouvelles) => {
@@ -344,6 +377,60 @@ export async function fauxSupabase(
       }
       return route.fulfill({ json: choisis.map((m) => ({ ...m })), headers: CORS });
     }
+    if (chemin === "/rest/v1/themes") {
+      // Tout le monde lit ; seules les admins écrivent (sinon : aucune ligne touchée, comme RLS).
+      const admin = moi?.role === "admin";
+      const [, slug] = /^eq\.(.*)$/.exec(url.searchParams.get("slug") ?? "") ?? [];
+      const visees = etat.themes.filter((t) => slug === undefined || t.slug === slug);
+      const copie = (liste: LigneTheme[]) => liste.map((t) => ({ ...t }));
+      if (methode === "GET") {
+        return route.fulfill({
+          json: copie([...visees].sort((a, b) => a.ordre - b.ordre)),
+          headers: CORS,
+        });
+      }
+      if (methode === "POST") {
+        if (!admin) {
+          return route.fulfill({ status: 403, json: { code: "42501", message: "RLS" } });
+        }
+        const nouveau = requete.postDataJSON() as Partial<LigneTheme> & { slug: string };
+        if (etat.themes.some((t) => t.slug === nouveau.slug)) {
+          return route.fulfill({ status: 409, json: { code: "23505", message: "doublon" } });
+        }
+        const ligne = { sous_titre: null, invite: "", actif: true, ...nouveau } as LigneTheme;
+        etat.themes.push(ligne);
+        return route.fulfill({ status: 201, json: copie([ligne]), headers: CORS });
+      }
+      const touchees = admin ? visees : [];
+      if (methode === "PATCH") {
+        for (const t of touchees) Object.assign(t, requete.postDataJSON());
+        return route.fulfill({ json: copie(touchees), headers: CORS });
+      }
+      if (methode === "DELETE") {
+        if (touchees.some((t) => etat.lignes.some((l) => l.theme === t.slug))) {
+          return route.fulfill({ status: 409, json: { code: "23503", message: "anecdotes" } });
+        }
+        etat.themes = etat.themes.filter((t) => !touchees.includes(t));
+        return route.fulfill({ json: copie(touchees), headers: CORS });
+      }
+    }
+    if (chemin === "/storage/v1/object/list/dessins") {
+      return route.fulfill({
+        json: [...etat.dessins.keys()].map((name) => ({ name, id: name })),
+        headers: CORS,
+      });
+    }
+    if (chemin.startsWith("/storage/v1/object/dessins/") && methode === "POST") {
+      if (moi?.role !== "admin") {
+        return route.fulfill({ status: 403, json: { statusCode: "403", error: "RLS" } });
+      }
+      const nom = chemin.slice("/storage/v1/object/dessins/".length);
+      etat.dessins.set(
+        nom,
+        fichierEnvoye(requete.headers()["content-type"] ?? "", requete.postDataBuffer()),
+      );
+      return route.fulfill({ json: { Key: `dessins/${nom}`, Id: nom }, headers: CORS });
+    }
     if (chemin === "/rest/v1/rpc/statistiques") {
       const compte = new Map<string, { theme: string; statut: string; nombre: number }>();
       for (const l of dansEquipe ? etat.lignes : []) {
@@ -417,6 +504,17 @@ export async function fauxSupabase(
     }
     throw new Error(`Appel Supabase non imité : ${methode} ${chemin}`);
   });
+
+  // Les dessins téléversés, servis par notre site (en ligne, `vercel.json` les prend au stockage).
+  await context.route(
+    /^http:\/\/localhost:\d+\/dessins\/[a-z0-9-]+\.(webp|png)$/,
+    async (route: Route) => {
+      const nom = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+      const dessin = etat.dessins.get(nom);
+      if (!dessin) return route.fulfill({ status: 404 });
+      return route.fulfill({ body: dessin.contenu, contentType: dessin.type });
+    },
+  );
 
   // Notre API de l'équipe (ajouter, retirer) : elle vérifie le jeton, comme la vraie.
   await context.route("**/api/equipe**", async (route: Route) => {

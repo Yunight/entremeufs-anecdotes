@@ -4,9 +4,18 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, loadEnv, type Plugin } from "vite-plus";
 import { deposer, reglagesDepuis } from "./serveur/depot.ts";
 import { gererEquipe } from "./serveur/equipe.ts";
-import { stickersHtml, themesHtml } from "./src/rendu.ts";
+import { donnerThemes } from "./serveur/themes.ts";
+import { type Images, stickersHtml, themesHtml } from "./src/rendu.ts";
+import { DESSINS, themes } from "./src/themes.ts";
 
-/** Écrit les thèmes dans la page à la construction : au chargement, rien n'apparaît après coup. */
+/** À la construction, Vite remplace `/src/dessins/…` par le fichier final. */
+const imageALaConstruction: Images = (dessin) =>
+  (DESSINS as readonly string[]).includes(dessin) ? `/src/dessins/${dessin}.webp` : dessin;
+
+/**
+ * Écrit les thèmes dans la page à la construction : au chargement, rien n'apparaît après coup. Ceux
+ * modifiés depuis dans les coulisses arrivent ensuite par `/api/themes` (voir `src/catalogue.ts`).
+ */
 const themesDansLaPage: Plugin = {
   name: "themes-dans-la-page",
   transformIndexHtml: {
@@ -14,7 +23,9 @@ const themesDansLaPage: Plugin = {
     handler: (html, { path }) =>
       path.startsWith("/coulisses")
         ? html
-        : html.replace("<!-- stickers -->", stickersHtml).replace("<!-- themes -->", themesHtml),
+        : html
+            .replace("<!-- stickers -->", stickersHtml(themes, imageALaConstruction))
+            .replace("<!-- themes -->", themesHtml(themes, imageALaConstruction)),
   },
 };
 
@@ -71,6 +82,7 @@ const apiEnDeveloppement = (env: Record<string, string>): Plugin => ({
     for (const [chemin, traiter] of [
       ["/api/anecdotes", deposer],
       ["/api/equipe", gererEquipe],
+      ["/api/themes", donnerThemes],
     ] as const) {
       serveur.middlewares.use(chemin, async (entree, sortie) => {
         const morceaux: Buffer[] = [];
@@ -98,6 +110,18 @@ export default defineConfig(({ mode }) => {
     : "https://*.supabase.co";
   return {
     base: "/",
+    server: {
+      // En ligne, `vercel.json` sert les dessins téléversés depuis le stockage Supabase.
+      proxy: env.VITE_SUPABASE_URL
+        ? {
+            "/dessins/": {
+              target: env.VITE_SUPABASE_URL,
+              changeOrigin: true,
+              rewrite: (chemin: string) => `/storage/v1/object/public${chemin}`,
+            },
+          }
+        : undefined,
+    },
     build: {
       // Les images restent des fichiers (mis en cache) plutôt que d'alourdir le JavaScript.
       assetsInlineLimit: (fichier: string) => (fichier.endsWith(".webp") ? false : undefined),
