@@ -175,3 +175,8 @@ test("refus du serveur (trop d'envois) : son message, et le texte est toujours l
   await expect(page.locator("#erreur")).toHaveText("Doucement ma puce, réessaie dans 10 minutes.");
   await expect(champ).toHaveValue("Mon anecdote");
 });
+
+test("la page publique charge Vercel Web Analytics", async ({ page }) => {
+  await page.goto("./");
+  await expect.poll(() => page.evaluate(() => "__analytics" in window)).toBe(true);
+});

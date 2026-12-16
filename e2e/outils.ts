@@ -27,6 +27,11 @@ export async function couperApi(context: BrowserContext): Promise<Envois> {
   });
   // Les thèmes à jour (`/api/themes`) : par défaut, ceux écrits dans la page.
   await context.route("**/api/themes", (route) => route.fulfill({ json: { themes } }));
+  // Vercel Web Analytics : servi par Vercel en ligne, absent du serveur de test. On note le
+  // chargement du script (vérifié dans `parcours.e2e.ts`) et on ne compte rien.
+  await context.route("**/_vercel/insights/script.js", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: "window.__analytics = true;" }),
+  );
   await context.route("https://books.google.fr/**", (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: "<title>BD</title>" }),
   );
