@@ -13,6 +13,8 @@ export type Filtres = {
   themes: string[];
   statut: Statut | "";
   favori: boolean;
+  /** Seulement celles qu'on peut encore prévoir pour un lundi (nouvelles ou retenues, sans lundi). */
+  libres: boolean;
   /** Dates `AAAA-MM-JJ`, jour de fin compris. */
   du: string;
   au: string;
@@ -28,6 +30,7 @@ export const AUCUN_FILTRE: Filtres = {
   themes: [],
   statut: "",
   favori: false,
+  libres: false,
   du: "",
   au: "",
   envoi: "",
@@ -51,6 +54,7 @@ export function lireFiltres(adresse: string): Filtres {
     themes: (p.get("themes") ?? "").split(",").filter((slug) => SLUG.test(slug)),
     statut: (STATUTS as readonly string[]).includes(statut) ? (statut as Statut) : "",
     favori: p.get("favori") === "1",
+    libres: p.get("libres") === "1",
     du: DATE.test(du) ? du : "",
     au: DATE.test(au) ? au : "",
     envoi: UUID.test(envoi) ? envoi : "",
@@ -66,6 +70,7 @@ export function ecrireFiltres(filtres: Filtres): string {
   if (filtres.themes.length) p.set("themes", filtres.themes.join(","));
   if (filtres.statut) p.set("statut", filtres.statut);
   if (filtres.favori) p.set("favori", "1");
+  if (filtres.libres) p.set("libres", "1");
   if (filtres.du) p.set("du", filtres.du);
   if (filtres.au) p.set("au", filtres.au);
   if (filtres.envoi) p.set("envoi", filtres.envoi);
@@ -89,6 +94,7 @@ export function debutDuJour(jour: string, decalage = 0): string {
 export interface Requete<T> {
   in(colonne: string, valeurs: string[]): T;
   eq(colonne: string, valeur: string | boolean): T;
+  is(colonne: string, valeur: null): T;
   gte(colonne: string, valeur: string): T;
   lt(colonne: string, valeur: string): T;
   textSearch(colonne: string, recherche: string, options: { config: string; type: "websearch" }): T;
@@ -101,6 +107,10 @@ export function appliquerFiltres<T extends Requete<T>>(requete: T, filtres: Filt
   if (filtres.themes.length) r = r.in("theme", filtres.themes);
   if (filtres.statut) r = r.eq("statut", filtres.statut);
   if (filtres.favori) r = r.eq("favori", true);
+  if (filtres.libres) {
+    r = r.is("lundi", null);
+    if (!filtres.statut) r = r.in("statut", ["nouvelle", "retenue"]);
+  }
   if (filtres.envoi) r = r.eq("envoi", filtres.envoi);
   if (filtres.personne) r = r.eq("auteur", filtres.personne);
   if (filtres.du) r = r.gte("cree_le", debutDuJour(filtres.du));

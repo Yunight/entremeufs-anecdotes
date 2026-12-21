@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Route } from "@playwright/test";
+import { aujourdhui, estLundi } from "../coulisses/calendrier.ts";
 import { SUPABASE_E2E } from "../playwright.config.ts";
 import { type LigneTheme, themes } from "../src/themes.ts";
 
@@ -20,6 +21,18 @@ export type Ligne = {
   cree_le: string;
   modifie_le: string | null;
   modifie_par: string | null;
+  lundi: string | null;
+  rang: number | null;
+  mots: number;
+};
+
+/** Les réglages d'un lundi (table `lundis`). */
+export type Reglage = {
+  lundi: string;
+  titre: string | null;
+  duree_cible: number;
+  pause: boolean;
+  modifie_le: string;
 };
 
 /** Comme Supabase : le navigateur a le droit de lire le nombre total d'anecdotes. */
@@ -80,10 +93,19 @@ export function retourDuLien(email: string): string {
   })}`;
 }
 
+/** Comme la colonne calculée par la base. */
+export function compterMots(texte: string): number {
+  return texte.split(/\s+/).filter(Boolean).length;
+}
+
 /** Une anecdote de test. `il_y_a` en heures. */
 export function ligne(id: number, champs: Partial<Ligne> & { il_y_a?: number } = {}): Ligne {
   const { il_y_a = id, ...reste } = champs;
+  const texte = reste.texte ?? `Anecdote numéro ${id}`;
   return {
+    lundi: null,
+    rang: null,
+    mots: compterMots(texte),
     id: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
     envoi: `10000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
     auteur: null,
@@ -99,11 +121,21 @@ export function ligne(id: number, champs: Partial<Ligne> & { il_y_a?: number } =
   };
 }
 
-/** Applique un filtre PostgREST (`eq.x`, `in.(a,b)`, `gte.x`, `lt.x`, `wfts(francais).x`). */
+/**
+ * Applique un filtre PostgREST (`eq.x`, `in.(a,b)`, `is.null`, `gte.x`, `lte.x`, `lt.x`,
+ * `wfts(francais).x`). Comme en SQL, une valeur vide ne passe aucune comparaison.
+ */
 function garder(ligne: Ligne, colonne: string, filtre: string): boolean {
-  const valeur = String(ligne[colonne as keyof Ligne] ?? "");
+  const brute = ligne[colonne as keyof Ligne];
+  const valeur = String(brute ?? "");
   const [, operateur, argument] = /^([a-z]+(?:\([a-z]+\))?)\.(.*)$/s.exec(filtre) ?? [];
+  if (brute == null && ["gte", "lte", "lt"].includes(operateur)) return false;
   switch (operateur) {
+    case "is":
+      if (argument !== "null") throw new Error(`Filtre non imité : ${colonne}=${filtre}`);
+      return brute == null;
+    case "lte":
+      return valeur <= argument;
     case "eq":
       return valeur === argument;
     case "in":
@@ -157,6 +189,10 @@ export type FauxSupabase = {
   };
   /** La table des thèmes du formulaire, et les dessins téléversés (nom → contenu). */
   themes: LigneTheme[];
+  /** Les réglages des lundis. */
+  lundis: Reglage[];
+  /** Nombre d'appels à `publier_lundis`. */
+  publications: number;
   /** `lu` : faux si le navigateur ne nous a pas montré le fichier (voir `fichierEnvoye`). */
   dessins: Map<string, { type: string; contenu: Buffer; lu: boolean }>;
 };
@@ -233,6 +269,25 @@ function fichierEnvoye(
 
 const REMPLACANT = readFileSync("src/dessins/coeur.webp");
 
+/** Comme le déclencheur de la base (`prive.garder_calendrier`). */
+function garderCalendrier(avant: Ligne, apres: Ligne): void {
+  const entre = (statut: Ligne["statut"]) => statut === "nouvelle" || statut === "ecartee";
+  if (apres.lundi && apres.lundi !== avant.lundi && entre(apres.statut)) {
+    apres.statut = "retenue";
+  } else if (apres.statut !== avant.statut && entre(apres.statut)) {
+    apres.lundi = null;
+  } else if (
+    avant.statut === "lue" &&
+    apres.statut === "retenue" &&
+    apres.lundi === avant.lundi &&
+    apres.lundi &&
+    apres.lundi <= aujourdhui()
+  ) {
+    apres.lundi = null;
+  }
+  if (!apres.lundi) apres.rang = null;
+}
+
 export async function fauxSupabase(
   context: BrowserContext,
   lignes: Ligne[] = [],
@@ -251,6 +306,8 @@ export async function fauxSupabase(
     membres: equipe.map((m) => (typeof m === "string" ? membre(m) : { ...m })),
     changementsAdresse: [],
     themes: themesDeDepart(),
+    lundis: [],
+    publications: 0,
     dessins: new Map(),
     direct: {
       abonnees: () => abonnees.length,
@@ -449,6 +506,56 @@ export async function fauxSupabase(
       );
       return route.fulfill({ json: { Key: `dessins/${nom}`, Id: nom }, headers: CORS });
     }
+    if (chemin === "/rest/v1/rpc/publier_lundis") {
+      // Le lundi de la sortie et après : les anecdotes prévues passent « lues à l'antenne ».
+      etat.publications += 1;
+      const jour = aujourdhui();
+      const basculees = (dansEquipe ? etat.lignes : []).filter(
+        (l) => l.lundi && l.lundi <= jour && (l.statut === "nouvelle" || l.statut === "retenue"),
+      );
+      for (const l of basculees) {
+        l.statut = "lue";
+        for (const a of abonnees) a.envoyer(messageRealtime(a, "UPDATE", l));
+      }
+      return route.fulfill({ json: basculees.length, headers: CORS });
+    }
+    if (chemin === "/rest/v1/lundis") {
+      // Les règles de la base : seule l'équipe voit et règle les lundis.
+      if (methode === "GET") {
+        const lus = dansEquipe
+          ? [...etat.lundis].sort((a, b) => a.lundi.localeCompare(b.lundi))
+          : [];
+        return route.fulfill({ json: lus.map((r) => ({ ...r })), headers: CORS });
+      }
+      if (methode === "POST") {
+        if (!dansEquipe) {
+          return route.fulfill({ status: 403, json: { code: "42501", message: "RLS" } });
+        }
+        const recus = [requete.postDataJSON()].flat() as Partial<Reglage>[];
+        if (recus.some((r) => !r.lundi || !estLundi(r.lundi))) {
+          return route.fulfill({ status: 400, json: { code: "23514", message: "pas un lundi" } });
+        }
+        const gardes = recus.map((r) => {
+          let reglage = etat.lundis.find((l) => l.lundi === r.lundi);
+          if (!reglage) {
+            reglage = {
+              lundi: r.lundi ?? "",
+              titre: null,
+              duree_cible: 20,
+              pause: false,
+              modifie_le: "",
+            };
+            etat.lundis.push(reglage);
+          }
+          Object.assign(reglage, r, { modifie_le: new Date().toISOString() });
+          return { ...reglage };
+        });
+        if (requete.headers().prefer?.includes("return=representation")) {
+          return route.fulfill({ status: 201, json: gardes, headers: CORS });
+        }
+        return route.fulfill({ status: 201, headers: CORS });
+      }
+    }
     if (chemin === "/rest/v1/rpc/statistiques") {
       const compte = new Map<string, { theme: string; statut: string; nombre: number }>();
       for (const l of dansEquipe ? etat.lignes : []) {
@@ -484,10 +591,19 @@ export async function fauxSupabase(
           }
         } else {
           for (const l of choisies) {
-            Object.assign(l, requete.postDataJSON(), {
+            const avant = { ...l };
+            const changement = requete.postDataJSON() as Partial<Ligne>;
+            if (changement.lundi && !estLundi(changement.lundi)) {
+              return route.fulfill({
+                status: 400,
+                json: { code: "23514", message: "pas un lundi" },
+              });
+            }
+            Object.assign(l, changement, {
               modifie_le: new Date().toISOString(),
               modifie_par: moi?.nom ?? connectee,
             });
+            garderCalendrier(avant, l);
             for (const a of abonnees) a.envoyer(messageRealtime(a, "UPDATE", l));
           }
         }
@@ -503,7 +619,8 @@ export async function fauxSupabase(
         return route.fulfill({ status: 204, headers: CORS });
       }
 
-      etat.derniereLecture = url.searchParams;
+      // La liste de la page Anecdotes (pas le calendrier des lundis).
+      if (!url.searchParams.has("lundi")) etat.derniereLecture = url.searchParams;
       const ancien = url.searchParams.get("order")?.startsWith("cree_le.asc");
       choisies = [...choisies].sort((a, b) =>
         ancien ? a.cree_le.localeCompare(b.cree_le) : b.cree_le.localeCompare(a.cree_le),

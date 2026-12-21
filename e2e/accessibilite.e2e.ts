@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { aujourdhui, decaler, lundiDe, prochainsLundis } from "../coulisses/calendrier.ts";
 import { EQUIPE, fauxSupabase, ligne, retourDuLien } from "./faux-supabase.ts";
 import { expect, EXS, ouvrir, test } from "./outils.ts";
 
@@ -89,6 +90,39 @@ for (const [nom, colorScheme] of [
       await verifier(page);
       await page.goto("/coulisses/#profil");
       await expect(page.getByRole("heading", { name: "Mon profil" })).toBeVisible();
+      await verifier(page);
+    });
+
+    test("les coulisses : les lundis, pleins, trop longs, en pause et passés", async ({
+      page,
+      context,
+    }) => {
+      const [prochain, suivant, apres] = prochainsLundis(aujourdhui(), 3);
+      const supabase = await fauxSupabase(context, [
+        ligne(1, { statut: "retenue", lundi: lundiDe(aujourdhui()), rang: 1, note: "Coupée ?" }),
+        ligne(2, { statut: "retenue", theme: "dates", lundi: prochain, rang: 1, mots: 3000 }),
+        ligne(3, { statut: "retenue", theme: "voisins", lundi: suivant, rang: 1, mots: 6000 }),
+        ligne(4, { statut: "retenue", theme: "mariages" }),
+        ligne(5, { statut: "lue", lundi: decaler(lundiDe(aujourdhui()), -7), rang: 1 }),
+      ]);
+      supabase.lundis.push({
+        lundi: apres,
+        titre: "Vacances",
+        duree_cible: 20,
+        pause: true,
+        modifie_le: new Date().toISOString(),
+      });
+      await page.goto(`/coulisses/${retourDuLien(EQUIPE)}`);
+      await expect(page.locator("#compte-nom")).toHaveText("animatrice");
+      await page.getByRole("link", { name: "Lundis" }).click();
+      await expect(page.locator(`.lundi[data-lundi="${suivant}"]`)).toHaveAttribute(
+        "data-etat",
+        "trop",
+      );
+      await page.locator(`.lundi[data-lundi="${prochain}"] .lundi-reglages summary`).click();
+      await page.locator(`.lundi[data-lundi="${prochain}"] .prevue-detail summary`).click();
+      await page.getByText("Lundis passés", { exact: true }).click();
+      await expect(page.locator("#lundis-passes .prevue")).toHaveCount(1);
       await verifier(page);
     });
   });

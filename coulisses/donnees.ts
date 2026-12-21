@@ -23,10 +23,16 @@ export type Anecdote = {
   cree_le: string;
   modifie_le: string | null;
   modifie_par: string | null;
+  /** Le lundi où elle passe (ou est passée) à l'antenne, `AAAA-MM-JJ`. */
+  lundi: string | null;
+  /** Sa place dans l'épisode de ce lundi. */
+  rang: number | null;
+  /** Nombre de mots, compté par la base. */
+  mots: number;
 };
 
 export const COLONNES =
-  "id, envoi, auteur, theme, texte, statut, favori, note, cree_le, modifie_le, modifie_par";
+  "id, envoi, auteur, theme, texte, statut, favori, note, cree_le, modifie_le, modifie_par, lundi, rang, mots";
 
 /** Sans 0/O ni 1/I/L : un code qu'on peut se dire à voix haute sans se tromper. */
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -46,7 +52,7 @@ export function codePersonne(auteur: string): string {
 }
 
 /** Lecture à voix haute : environ 150 mots par minute. */
-const MOTS_PAR_MINUTE = 150;
+export const MOTS_PAR_MINUTE = 150;
 
 /**
  * Longueur d'une anecdote, pour choisir à l'antenne : « 420 mots, ≈ 3 min à voix haute ».

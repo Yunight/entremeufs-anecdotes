@@ -14,6 +14,9 @@ const ANECDOTE: Anecdote = {
   cree_le: "2026-12-12T16:04:00Z",
   modifie_le: null,
   modifie_par: null,
+  lundi: null,
+  rang: null,
+  mots: 8,
 };
 
 test("CSV pour Excel : marque UTF-8, point-virgule, heure de Paris, guillemets échappés", () => {

@@ -1,0 +1,299 @@
+import type { Page } from "@playwright/test";
+import {
+  aujourdhui,
+  datesDuLundi,
+  lundiDe,
+  nomCourt,
+  prochainsLundis,
+} from "../coulisses/calendrier.ts";
+import { EQUIPE, fauxSupabase, type Ligne, ligne, retourDuLien } from "./faux-supabase.ts";
+import { attendreRienQuiDeborde, expect, test } from "./outils.ts";
+
+// Les tests suivent le vrai calendrier : le lundi de la semaine, puis les deux suivants.
+const CETTE_SEMAINE = lundiDe(aujourdhui());
+const [PROCHAIN, SUIVANT] = prochainsLundis(aujourdhui(), 2);
+
+/** Entre par le lien de l'e-mail (la connexion est testée dans `coulisses.e2e.ts`). */
+async function entrer(page: Page) {
+  await page.goto(`/coulisses/${retourDuLien(EQUIPE)}`);
+  await expect(page.locator("#compte-nom")).toHaveText("animatrice");
+}
+
+async function allerAuxLundis(page: Page) {
+  await page.getByRole("link", { name: "Lundis" }).click();
+  await expect(page.getByRole("heading", { name: "Les lundis" })).toBeVisible();
+}
+
+const carte = (page: Page, texte: string) => page.locator(".carte", { hasText: texte });
+const lundi = (page: Page, jour: string) => page.locator(`.lundi[data-lundi="${jour}"]`);
+const prevue = (page: Page, jour: string, texte: string) =>
+  lundi(page, jour).locator(".prevue", { hasText: texte });
+const trouverLigne = (lignes: Ligne[], texte: string) => lignes.find((l) => l.texte === texte);
+
+test("prévoir une anecdote depuis sa carte : elle est retenue et rangée sur son lundi", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { theme: "dates", texte: "Il est venu avec sa mère" }),
+    ligne(2, { theme: "ex", texte: "Il est parti avec mon chat", statut: "retenue" }),
+  ]);
+  await entrer(page);
+  const mere = carte(page, "sa mère");
+  const choix = mere.getByLabel("Prévue pour le lundi");
+  await expect(choix).toHaveValue("");
+  // Le premier lundi qui a de la place est conseillé.
+  await expect(choix.locator(`option[value="${PROCHAIN}"]`)).toContainText("le prochain à remplir");
+
+  await choix.selectOption(PROCHAIN);
+  await expect(mere.locator(".carte-prevue")).toHaveText(`Prévue ${nomCourt(PROCHAIN)}`);
+  // Prévue, donc retenue : la base le fait d'elle-même.
+  await expect(mere.getByRole("button", { name: "Retenue" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(trouverLigne(supabase.lignes, "Il est venu avec sa mère")).toMatchObject({
+    lundi: PROCHAIN,
+    rang: 1,
+    statut: "retenue",
+  });
+
+  // La deuxième se range après la première, une fois le calendrier relu.
+  const chat = carte(page, "mon chat").getByLabel("Prévue pour le lundi");
+  await expect(chat.locator(`option[value="${PROCHAIN}"]`)).toContainText("< 1 min sur 20");
+  await chat.selectOption(PROCHAIN);
+  await expect
+    .poll(() => trouverLigne(supabase.lignes, "Il est parti avec mon chat")?.rang)
+    .toBe(2);
+
+  // Sur la page des lundis : les deux, dans l'ordre, et le temps de lecture.
+  await allerAuxLundis(page);
+  const bloc = lundi(page, PROCHAIN);
+  await expect(bloc.locator(".prevue-theme")).toHaveText([
+    "Les pires dates",
+    "Les exs de la muerte",
+  ]);
+  await expect(bloc.locator(".lundi-total")).toHaveText("< 1 min sur 20 min");
+  await expect(bloc.getByRole("progressbar")).toBeVisible();
+  // Le texte entier se lit en dépliant.
+  await bloc.locator(".prevue-detail summary").first().click();
+  await expect(bloc.locator(".prevue-texte").first()).toHaveText("Il est venu avec sa mère");
+
+  // « Pas encore prévues » : il n'en reste aucune.
+  await page.getByRole("link", { name: "Anecdotes" }).click();
+  await page.getByRole("checkbox", { name: "Pas encore prévues" }).check();
+  await expect(page.locator("#compte-resultats")).toHaveText("Aucune anecdote");
+  expect(new URL(page.url()).searchParams.get("libres")).toBe("1");
+});
+
+test("sur un lundi : changer l'ordre, déplacer sur un autre lundi, retirer", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { theme: "ex", texte: "Première", statut: "retenue", lundi: PROCHAIN, rang: 1 }),
+    ligne(2, { theme: "dates", texte: "Deuxième", statut: "retenue", lundi: PROCHAIN, rang: 2 }),
+    ligne(3, { theme: "voisins", texte: "Troisième", statut: "retenue", lundi: PROCHAIN, rang: 3 }),
+  ]);
+  await entrer(page);
+  await allerAuxLundis(page);
+  const textes = lundi(page, PROCHAIN).locator(".prevue-extrait");
+  await expect(textes).toHaveText(["Première", "Deuxième", "Troisième"]);
+
+  // Au clavier : le focus suit l'anecdote qui descend.
+  await expect(
+    prevue(page, PROCHAIN, "Première").getByRole("button", { name: "Monter d'une place" }),
+  ).toBeDisabled();
+  const descendre = () =>
+    prevue(page, PROCHAIN, "Première").getByRole("button", { name: "Descendre d'une place" });
+  await descendre().focus();
+  await page.keyboard.press("Enter");
+  await expect(textes).toHaveText(["Deuxième", "Première", "Troisième"]);
+  await expect(descendre()).toBeFocused();
+  expect(supabase.lignes.map((l) => [l.texte, l.rang])).toEqual([
+    ["Première", 2],
+    ["Deuxième", 1],
+    ["Troisième", 3],
+  ]);
+
+  await prevue(page, PROCHAIN, "Troisième")
+    .getByLabel("Déplacer vers un autre lundi")
+    .selectOption(SUIVANT);
+  await expect(textes).toHaveText(["Deuxième", "Première"]);
+  await expect(lundi(page, SUIVANT).locator(".prevue-extrait")).toHaveText(["Troisième"]);
+
+  // Retirée : elle retourne dans la réserve, toujours retenue.
+  await prevue(page, PROCHAIN, "Deuxième").getByRole("button", { name: "Retirer" }).click();
+  await expect(textes).toHaveText(["Première"]);
+  await expect(page.locator("#reserve-texte")).toContainText(
+    "1 anecdote retenue pas encore prévue",
+  );
+  expect(trouverLigne(supabase.lignes, "Deuxième")).toMatchObject({
+    lundi: null,
+    rang: null,
+    statut: "retenue",
+  });
+});
+
+test("le lundi de la sortie : lue à l'antenne, puis remise en réserve si coupée au montage", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, [
+    ligne(1, {
+      theme: "droles",
+      texte: "Le mannequin du magasin",
+      statut: "retenue",
+      lundi: CETTE_SEMAINE,
+      rang: 1,
+    }),
+    ligne(2, { theme: "ex", texte: "Plus tard", statut: "retenue", lundi: PROCHAIN, rang: 1 }),
+  ]);
+  await entrer(page);
+  const sortie = carte(page, "mannequin");
+  await expect(sortie.getByRole("button", { name: "Lue à l'antenne" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(sortie.locator(".carte-prevue")).toHaveText(`Passée ${nomCourt(CETTE_SEMAINE)}`);
+  await expect(carte(page, "Plus tard").getByRole("button", { name: "Retenue" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(supabase.publications).toBeGreaterThan(0);
+
+  await allerAuxLundis(page);
+  const semaine = page.locator("#lundi-semaine .lundi");
+  await expect(semaine.locator(".lundi-quand")).toHaveText(
+    CETTE_SEMAINE === aujourdhui() ? "en ligne aujourd'hui" : "en ligne depuis lundi",
+  );
+  await semaine.getByRole("button", { name: "Remettre en réserve" }).click();
+  await expect(semaine.locator(".prevue")).toHaveCount(0);
+  await expect(semaine).toContainText("Aucune anecdote ce lundi-là.");
+  expect(trouverLigne(supabase.lignes, "Le mannequin du magasin")).toMatchObject({
+    statut: "retenue",
+    lundi: null,
+  });
+});
+
+test("les réglages d'un lundi : titre, temps visé, pas d'anecdotes", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { texte: "Une histoire", statut: "retenue" }),
+  ]);
+  await entrer(page);
+  await allerAuxLundis(page);
+  const bloc = lundi(page, SUIVANT);
+  await bloc.getByText("Réglages du lundi").click();
+
+  await bloc.getByLabel("Titre (facultatif)").fill("Spécial test");
+  await bloc.getByLabel("Titre (facultatif)").press("Tab");
+  await expect(bloc.locator(".lundi-quand")).toContainText("Spécial test");
+
+  // Les réglages restent ouverts pendant qu'on les change.
+  await bloc.getByLabel("Lecture visée (min)").fill("30");
+  await bloc.getByLabel("Lecture visée (min)").press("Tab");
+  await expect(bloc.locator(".lundi-total")).toHaveText("0 min sur 30 min");
+  // Le dernier temps choisi vaut pour les lundis qui n'ont pas de réglage.
+  await expect(lundi(page, PROCHAIN).locator(".lundi-total")).toHaveText("0 min sur 30 min");
+
+  await bloc.getByLabel("Pas d'anecdotes ce lundi").click();
+  await expect(bloc).toHaveAttribute("data-etat", "pause");
+  await expect(bloc.locator(".lundi-total")).toHaveText("Pas d'anecdotes");
+  expect(supabase.lundis).toMatchObject([
+    { lundi: SUIVANT, titre: "Spécial test", duree_cible: 30, pause: true },
+  ]);
+
+  // Sur la carte, ce lundi-là ne se choisit plus.
+  await page.getByRole("link", { name: "Anecdotes" }).click();
+  await expect(
+    carte(page, "Une histoire")
+      .getByLabel("Prévue pour le lundi")
+      .locator(`option[value="${SUIVANT}"]`),
+  ).toHaveJSProperty("disabled", true);
+});
+
+test("la réserve mène aux retenues à prévoir ; les dates qui comptent, aux thèmes qui vont avec", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, [
+    // 3 000 mots : 20 minutes à voix haute, un lundi entier.
+    ligne(1, { theme: "dates", texte: "Retenue en attente", statut: "retenue", mots: 3000 }),
+    ligne(2, { theme: "ex", texte: "Déjà prévue", statut: "retenue", lundi: PROCHAIN, rang: 1 }),
+    ligne(3, { theme: "voisins", texte: "Toute nouvelle" }),
+  ]);
+  await entrer(page);
+  await allerAuxLundis(page);
+  await expect(page.locator("#reserve-texte")).toHaveText(
+    "1 anecdote retenue pas encore prévue, 20 min à voix haute : de quoi remplir 1 lundi de plus.",
+  );
+  await expect(page.locator("#reserve-conseil")).toBeVisible();
+  await page.getByRole("button", { name: "Voir la réserve" }).click();
+  await expect(page.locator(".carte")).toHaveCount(1);
+  await expect(page.locator(".carte")).toContainText("Retenue en attente");
+  await expect(page.getByLabel("Filtrer par statut")).toHaveValue("retenue");
+  await expect(page.getByRole("checkbox", { name: "Pas encore prévues" })).toBeChecked();
+
+  // Plus loin dans l'année : six mois de lundis contiennent toujours une date qui compte.
+  await allerAuxLundis(page);
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole("button", { name: "4 lundis de plus" }).click();
+  }
+  await expect(page.locator("#lundis-a-venir .lundi")).toHaveCount(24);
+  const avecIdees = prochainsLundis(aujourdhui(), 24).find((l) =>
+    datesDuLundi(l).some((d) => d.themes.length),
+  );
+  expect(avecIdees).toBeDefined();
+  const date = datesDuLundi(avecIdees ?? "").find((d) => d.themes.length);
+  const bloc = lundi(page, avecIdees ?? "");
+  await expect(bloc.locator(".lundi-date", { hasText: date?.nom })).toBeVisible();
+  await bloc
+    .locator(".lundi-date", { hasText: date?.nom })
+    .getByRole("button", { name: "Des anecdotes qui vont avec" })
+    .click();
+  await expect(page.locator("#tableau")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("themes")?.split(",")).toEqual(date?.themes);
+  expect(new URL(page.url()).searchParams.get("libres")).toBe("1");
+});
+
+test("temps réel : une autre prévoit une anecdote, le lundi se remplit tout seul", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { theme: "ex", texte: "Prévue par une autre", statut: "retenue" }),
+  ]);
+  await entrer(page);
+  await allerAuxLundis(page);
+  await expect(lundi(page, PROCHAIN)).toContainText("Rien de prévu pour l'instant.");
+  await expect.poll(() => supabase.direct.abonnees()).toBeGreaterThan(0);
+  supabase.direct.modifier(supabase.lignes[0].id, { lundi: PROCHAIN, rang: 1 });
+  await expect(lundi(page, PROCHAIN).locator(".prevue-extrait")).toHaveText([
+    "Prévue par une autre",
+  ]);
+});
+
+test("rien ne déborde sur la page des lundis, même avec un très long mot", async ({
+  page,
+  context,
+}) => {
+  const long = `Mot${"o".repeat(400)}`;
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { texte: long, statut: "retenue", lundi: PROCHAIN, rang: 1, note: long }),
+    ligne(2, { texte: long, statut: "lue", lundi: CETTE_SEMAINE, rang: 1 }),
+  ]);
+  supabase.lundis.push({
+    lundi: PROCHAIN,
+    titre: "T".repeat(120),
+    duree_cible: 20,
+    pause: false,
+    modifie_le: new Date().toISOString(),
+  });
+  await entrer(page);
+  await allerAuxLundis(page);
+  const bloc = lundi(page, PROCHAIN);
+  await bloc.locator(".prevue-detail summary").click();
+  await bloc.getByText("Réglages du lundi").click();
+  await expect(bloc.locator(".prevue-note")).toBeVisible();
+  await attendreRienQuiDeborde(page);
+});

@@ -20,6 +20,7 @@
       </div>
       <nav id="menu" class="navbar-center tabs tabs-box menu-haut" aria-label="Coulisses" hidden>
         <a class="tab" href="#anecdotes" data-page="anecdotes">Anecdotes</a>
+        <a class="tab" href="#lundis" data-page="lundis">Lundis</a>
         <a class="tab" href="#equipe" data-page="equipe">Équipe</a>
         <a id="onglet-formulaire" class="tab" href="#formulaire" data-page="formulaire" hidden
           >Formulaire</a
@@ -129,6 +130,12 @@
             <label class="label filtres-favori">
               <input type="checkbox" name="favori" class="toggle" /> Favorites
             </label>
+            <label
+              class="label filtres-favori"
+              title="Nouvelles ou retenues, pas encore prévues pour un lundi"
+            >
+              <input type="checkbox" name="libres" class="toggle" /> Pas encore prévues
+            </label>
             <div class="filtres-periode" role="group" aria-label="Période">
               <label>Du <input type="date" name="du" class="input" aria-label="Du" /></label>
               <label>au <input type="date" name="au" class="input" aria-label="Au" /></label>
@@ -200,6 +207,39 @@
           </button>
         </section>
       </div>
+
+      <!-- Les lundis : le podcast sort chaque lundi, l'équipe prévoit ses anecdotes d'avance. -->
+      <section id="page-lundis" class="page page-large" aria-labelledby="lundis-titre" hidden>
+        <h1 id="lundis-titre">Les lundis</h1>
+        <p class="page-intro">
+          Le podcast sort chaque lundi. Prévois les anecdotes de chaque épisode, dans l'ordre, des
+          semaines à l'avance : le lundi de la sortie, elles passent « lues à l'antenne ».
+        </p>
+        <section class="panneau reserve" aria-labelledby="reserve-titre">
+          <h2 id="reserve-titre">La réserve</h2>
+          <p id="reserve-texte"></p>
+          <p id="avance-texte"></p>
+          <p id="reserve-conseil" class="reserve-conseil" hidden>
+            C'est le moment de relancer un appel aux anecdotes sur Insta.
+          </p>
+          <button id="voir-reserve" class="btn btn-sm btn-neutral" type="button">
+            Voir la réserve
+          </button>
+        </section>
+        <p id="erreur-lundis" class="alert alert-error" role="alert" hidden></p>
+        <h2 class="lundis-section">Cette semaine</h2>
+        <ol id="lundi-semaine" class="lundis" aria-label="Cette semaine"></ol>
+        <h2 class="lundis-section">À venir</h2>
+        <ol id="lundis-a-venir" class="lundis" aria-label="Lundis à venir"></ol>
+        <button id="plus-lundis" class="btn btn-primary self-center" type="button">
+          4 lundis de plus
+        </button>
+        <details id="passes" class="passes">
+          <summary>Lundis passés</summary>
+          <ol id="lundis-passes" class="lundis" aria-label="Lundis passés"></ol>
+          <button id="plus-passes" class="btn btn-sm btn-ghost" type="button">Plus anciens</button>
+        </details>
+      </section>
 
       <!-- L'équipe : tout le monde la voit, les admins la gèrent. -->
       <section id="page-equipe" class="page" aria-labelledby="equipe-titre" hidden>
@@ -341,12 +381,17 @@
               <time class="carte-date"></time><span class="carte-longueur"></span
               ><span class="carte-personne"></span>
             </p>
+            <p class="carte-prevue" hidden></p>
           </div>
           <button class="carte-favori btn btn-ghost btn-square" type="button">★</button>
         </header>
         <p class="carte-texte"></p>
         <button class="carte-suite btn btn-sm btn-ghost" type="button" hidden>Lire la suite</button>
         <div class="carte-statuts" role="group"></div>
+        <label class="carte-lundi">
+          <span>Lundi</span>
+          <select class="select select-sm" aria-label="Prévue pour le lundi"></select>
+        </label>
         <label class="carte-note">
           <span>Note de l'équipe</span>
           <textarea

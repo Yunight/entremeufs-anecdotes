@@ -388,5 +388,99 @@ do $$ begin
   assert (select count(*) from public.themes where actif and invite <> '') = 17, 'le public lit les thèmes';
 end $$;
 
+-- Le calendrier des lundis.
+set role service_role;
+select public.deposer_anecdotes('ip-lundis', '[{"theme":"ex","texte":"  Un deux\ntrois   quatre  "},{"theme":"dates","texte":"Prévue la semaine dernière"},{"theme":"voisins","texte":"Prévue plus tard"}]');
+reset role;
+
+-- L'éditrice prévoit, réordonne, écarte ; la bascule du lundi ; les réglages d'un lundi.
+do $$
+declare
+  ce_lundi date := date_trunc('week', (now() at time zone 'Europe/Paris')::date)::date;
+  a uuid;
+  b uuid;
+  c uuid;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000005","email":"editrice@exemple.fr"}', true);
+  select id into a from public.anecdotes where texte like 'Un deux%';
+  select id into b from public.anecdotes where texte = 'Prévue la semaine dernière';
+  select id into c from public.anecdotes where texte = 'Prévue plus tard';
+  assert (select mots from public.anecdotes where id = a) = 4, 'mots comptés, retours à la ligne compris';
+  assert (select lundi from public.anecdotes where id = a) is null, 'pas prévue au départ';
+
+  -- Prévue pour un lundi : elle devient retenue.
+  update public.anecdotes set lundi = ce_lundi + 14, rang = 1 where id = a;
+  assert (select statut from public.anecdotes where id = a) = 'retenue', 'prévue, donc retenue';
+  assert (select modifie_par from public.anecdotes where id = a) = 'Léa B.', 'qui l''a prévue';
+  begin update public.anecdotes set lundi = ce_lundi + 2 where id = a;
+    raise exception 'un mercredi accepté';
+  exception when check_violation then null; end;
+  begin update public.anecdotes set mots = 1 where id = a;
+    raise exception 'nombre de mots modifiable';
+  exception when insufficient_privilege or generated_always then null; end;
+  -- Écartée : elle n'est plus prévue.
+  update public.anecdotes set statut = 'ecartee' where id = a;
+  assert (select lundi is null and rang is null from public.anecdotes where id = a), 'écartée, plus prévue';
+
+  -- La bascule : seulement les lundis passés, une seule fois.
+  update public.anecdotes set lundi = ce_lundi - 7, rang = 1 where id = b;
+  update public.anecdotes set lundi = ce_lundi + 7, rang = 1 where id = c;
+  assert public.publier_lundis() = 1, 'une anecdote basculée';
+  assert (select statut from public.anecdotes where id = b) = 'lue', 'lundi passé : lue à l''antenne';
+  assert (select lundi from public.anecdotes where id = b) = ce_lundi - 7, 'elle garde son lundi';
+  assert (select statut from public.anecdotes where id = c) = 'retenue', 'lundi à venir : pas encore';
+  assert public.publier_lundis() = 0, 'rien de plus au deuxième appel';
+  -- Une note ne change rien au calendrier.
+  update public.anecdotes set note = 'À lire en premier' where id = c;
+  assert (select lundi from public.anecdotes where id = c) = ce_lundi + 7, 'une note ne la déprévoit pas';
+  -- Coupée au montage : remise en retenue, elle retourne dans la réserve.
+  update public.anecdotes set statut = 'retenue' where id = b;
+  assert (select lundi is null from public.anecdotes where id = b), 'retour dans la réserve';
+
+  -- Les réglages d'un lundi, comme l'API les écrit (insérer ou mettre à jour).
+  insert into public.lundis (lundi, titre, duree_cible) values (ce_lundi + 7, 'Spécial test', 30)
+    on conflict (lundi) do update set lundi = excluded.lundi, titre = excluded.titre,
+      duree_cible = excluded.duree_cible;
+  insert into public.lundis (lundi, pause) values (ce_lundi + 7, true)
+    on conflict (lundi) do update set lundi = excluded.lundi, pause = excluded.pause;
+  assert (select titre = 'Spécial test' and duree_cible = 30 and pause from public.lundis), 'réglages gardés';
+  begin insert into public.lundis (lundi) values (ce_lundi + 1);
+    raise exception 'un mardi accepté';
+  exception when check_violation then null; end;
+  begin update public.lundis set duree_cible = 0;
+    raise exception 'temps de lecture nul accepté';
+  exception when check_violation then null; end;
+  begin delete from public.lundis;
+    raise exception 'réglages supprimés';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- Hors de l'équipe et le public : ni calendrier ni bascule.
+update public.anecdotes set lundi = date_trunc('week', now())::date - 14, statut = 'retenue'
+  where texte = 'Prévue la semaine dernière';
+do $$ begin
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000002","email":"curieuse@exemple.fr"}', true);
+  assert (select count(*) from public.lundis) = 0, 'hors équipe : aucun lundi visible';
+  assert public.publier_lundis() = 0, 'hors équipe : rien ne bascule';
+  update public.anecdotes set lundi = null;
+  update public.lundis set titre = 'piraté';
+  begin insert into public.lundis (lundi) values ('2027-03-01');
+    raise exception 'hors équipe : lundi ajouté';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  set local role anon;
+  begin perform 1 from public.lundis; raise exception 'le public lit les lundis';
+  exception when insufficient_privilege then null; end;
+  begin perform public.publier_lundis(); raise exception 'le public fait basculer';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  assert (select statut from public.anecdotes where texte = 'Prévue la semaine dernière') = 'retenue',
+    'rien basculé hors équipe';
+  assert (select count(*) from public.anecdotes where lundi is not null) = 2, 'calendrier intact';
+  assert (select titre from public.lundis) = 'Spécial test', 'réglages intacts';
+end $$;
+
 \o
 \echo 'Droits et dépôt : tout est bon.'

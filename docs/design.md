@@ -107,7 +107,7 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
   ou en JSON. Une cellule qui commence par `=`, `+`, `-` ou `@` est désamorcée, pour qu'une
   anecdote piégée ne devienne pas une formule Excel.
 - 50 anecdotes à la fois, « Voir plus » pour la suite.
-- Menu du haut : **Anecdotes**, **Équipe**, **Formulaire** (admins) ; en haut à droite, son nom d'affichage, qui ouvre
+- Menu du haut : **Anecdotes**, **Lundis**, **Équipe**, **Formulaire** (admins) ; en haut à droite, son nom d'affichage, qui ouvre
   **Mon profil** (changer son nom, ou son adresse après confirmation par un lien).
 - Deux rôles. **Éditeur** : tout sur les anecdotes (lire, trier, annoter, exporter, supprimer).
   **Admin** : en plus, ajouter un membre (adresse, nom d'affichage, rôle), changer un rôle,
@@ -118,6 +118,36 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
   n'a encore reçu aucune anecdote (sinon : le masquer). Le dessin se choisit parmi ceux du site ou
   se téléverse : réduit à 600 px et converti en WebP dans le navigateur, rangé dans le stockage
   Supabase (dossier public `dessins`, écrit par les admins seulement). En ligne en moins d'une minute.
+
+## Les lundis
+
+Le podcast sort chaque lundi : la page **Lundis** des coulisses range les anecdotes par épisode,
+plusieurs semaines à l'avance, au lieu d'une sélection à la main.
+
+- Chaque lundi est un épisode. Les 12 prochains sont toujours là (trois mois), « 4 lundis de plus »
+  va plus loin ; le lundi de la semaine en tête, les lundis passés repliés en bas (8 à la fois).
+- Prévoir : sur la carte d'une anecdote, le choix **Lundi** liste les lundis à venir avec ce qui y
+  est déjà (« lun. 4 janv. · 12 min sur 20 ») et conseille le premier à remplir. Elle s'ajoute à
+  la fin de l'épisode. Prévue, elle passe « retenue » si elle ne l'était pas ; écartée ou remise
+  en « nouvelle », elle quitte son lundi. Filtre « Pas encore prévues » sur la page Anecdotes.
+- Sur un lundi : les anecdotes dans l'ordre de lecture, le texte entier en dépliant, monter,
+  descendre, déplacer sur un autre lundi, retirer (elle reste retenue). Une jauge additionne les
+  durées à voix haute (150 mots par minute) face au temps visé, et prévient au-delà de 120 %.
+- Réglages d'un lundi : un titre (« Spécial Saint-Valentin »), le temps visé, « Pas d'anecdotes ce
+  lundi » (vacances, épisode spécial : il ne se choisit plus sur les cartes). Un lundi sans
+  réglage vise le dernier temps choisi par l'équipe, 20 minutes au départ.
+- Le lundi de la sortie, ses anecdotes passent « lues à l'antenne » toutes seules
+  (`publier_lundis()`, appelée à l'ouverture des coulisses et de la page Lundis). Si l'une a été
+  coupée au montage : « Remettre en réserve » la rend retenue, sans lundi.
+- La réserve : les retenues pas encore prévues, leur durée, et combien de lundis elles remplissent.
+  À un lundi ou moins, un rappel de relancer un appel aux anecdotes sur Insta.
+- Les dates qui comptent s'affichent sur leur semaine (Nouvel An, Saint-Valentin, 8 mars, fête des
+  mères, grandes vacances, rentrée, Halloween, Noël, sortie de la BD), avec un lien vers les
+  anecdotes pas encore prévues des thèmes qui vont avec (`coulisses/calendrier.ts`).
+- Base : colonnes `lundi` (toujours un lundi), `rang` et `mots` (calculé) sur `anecdotes`, table
+  `lundis` pour les réglages, sous les mêmes règles (l'équipe seule). Les jours sont comptés à
+  l'heure de Paris. Le temps réel suit les anecdotes : un lundi rempli par une autre personne se
+  met à jour ; les réglages, eux, au prochain affichage.
 
 ## Identité
 
@@ -174,7 +204,8 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
 
 ## Tests
 
-- `pnpm test` : la logique (envoi, API, réveil, filtres, export, brouillon, modale), en quelques
+- `pnpm test` : la logique (envoi, API, réveil, filtres, export, calendrier des lundis,
+  brouillon, modale), en quelques
   millisecondes.
 - `pnpm test:db` : la migration et les droits de la base, sur un Postgres (local, ou celui de
   GitHub) qui imite Supabase.
@@ -188,6 +219,8 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
     « Tout effacer », clavier, stickers, modale de la BD ;
   - les coulisses : connexion, refus hors équipe, filtres et adresse, tri, statut, favori, note,
     échec d'une modification, suppression, même envoi, « Voir plus », export de plus de 1 000 ;
+  - les lundis : prévoir depuis une carte, ordre, déplacer, retirer, bascule du lundi de la
+    sortie et remise en réserve, réglages, réserve, dates qui comptent, temps réel ;
   - les zones à toucher (44 px minimum), le focus dans les fenêtres, l'accessibilité (axe) ;
   - qu'aucune erreur JavaScript ni fichier introuvable n'apparaît.
 - Sur GitHub, tout tourne sur chaque envoi et chaque demande de fusion.

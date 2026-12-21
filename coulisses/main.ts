@@ -20,6 +20,13 @@ import {
   lireFiltres,
 } from "./filtres.ts";
 import { brancherFormulaire, chargerCatalogue } from "./formulaire.ts";
+import {
+  brancherLundis,
+  chargerCalendrier,
+  etiquetteLundi,
+  remplirChoixLundi,
+  remplissageDe,
+} from "./lundis.ts";
 import { quandRevenue, signalerNouveautes } from "./pastille.ts";
 import { supabase } from "./supabase.ts";
 
@@ -63,6 +70,7 @@ const menu = trouver("menu");
 const pageEquipe = trouver("page-equipe");
 const pageProfil = trouver("page-profil");
 const pageFormulaire = trouver("page-formulaire");
+const pageLundis = trouver("page-lundis");
 const ongletFormulaire = trouver("onglet-formulaire");
 const menuCompte = trouver<HTMLDetailsElement>("menu-compte");
 // Le menu du compte se ferme d'un clic ailleurs ou avec Échap, comme un vrai menu.
@@ -82,7 +90,11 @@ function montrer(ecran: Ecran, nom?: string): void {
   refus.hidden = ecran !== "refus";
   menu.hidden = ecran !== "coulisses";
   if (ecran === "coulisses") afficherPage();
-  else for (const page of [tableau, pageEquipe, pageProfil, pageFormulaire]) page.hidden = true;
+  else {
+    for (const page of [tableau, pageLundis, pageEquipe, pageProfil, pageFormulaire]) {
+      page.hidden = true;
+    }
+  }
   compte.hidden = !nom;
   trouver("compte-nom").textContent = nom ?? "";
   // Pour qui n'est pas de l'équipe, pas de profil à ouvrir : seulement « Déconnexion ».
@@ -90,14 +102,14 @@ function montrer(ecran: Ecran, nom?: string): void {
   menuCompte.open = false;
 }
 
-// ---------- Pages : Anecdotes, Équipe, Formulaire, Mon profil (selon l'ancre de l'adresse) ----------
+// ---------- Pages : Anecdotes, Lundis, Équipe, Formulaire, Mon profil (selon l'ancre) ----------
 
-type Page = "anecdotes" | "equipe" | "formulaire" | "profil";
+type Page = "anecdotes" | "lundis" | "equipe" | "formulaire" | "profil";
 function pageDemandee(): Page {
   const ancre = location.hash.slice(1);
   // Le formulaire public ne se règle que par une admin.
   if (ancre === "formulaire") return moi?.role === "admin" ? ancre : "anecdotes";
-  return ancre === "equipe" || ancre === "profil" ? ancre : "anecdotes";
+  return ancre === "lundis" || ancre === "equipe" || ancre === "profil" ? ancre : "anecdotes";
 }
 
 let moi: Membre | undefined;
@@ -134,9 +146,31 @@ const formulairePublic = brancherFormulaire({
   },
 });
 
+const lundis = brancherLundis({
+  trouver,
+  signaler,
+  avantChangement: (id) => noterMonChangement(id),
+  apresChangement: (ligne) => {
+    const carte = carteDe(ligne.id);
+    const anecdote = carte && anecdoteDe.get(carte);
+    if (carte && anecdote) {
+      Object.assign(anecdote, ligne);
+      remplirCarte(carte, anecdote);
+    }
+    chargerStatistiquesBientot();
+  },
+  quandCalendrierChange: () => rafraichirChoixLundi(),
+  montrerAnecdotes: (choisis) => {
+    changerFiltres({ ...lireFiltres(""), ...choisis });
+    location.hash = "anecdotes";
+    window.scrollTo({ top: 0 });
+  },
+});
+
 function afficherPage(): void {
   const page = pageDemandee();
   tableau.hidden = page !== "anecdotes";
+  pageLundis.hidden = page !== "lundis";
   pageEquipe.hidden = page !== "equipe";
   pageProfil.hidden = page !== "profil";
   pageFormulaire.hidden = page !== "formulaire";
@@ -146,6 +180,7 @@ function afficherPage(): void {
     else lien.ariaCurrent = null;
   }
   menuCompte.open = false;
+  if (page === "lundis") void lundis.afficher();
   if (page === "equipe") void equipe.afficherEquipe();
   if (page === "profil") equipe.afficherProfil();
   if (page === "formulaire") void formulairePublic.afficher();
@@ -317,6 +352,7 @@ function afficherFiltres(): void {
   (champs.namedItem("texte") as HTMLInputElement).value = filtres.texte;
   (champs.namedItem("statut") as HTMLSelectElement).value = filtres.statut;
   (champs.namedItem("favori") as HTMLInputElement).checked = filtres.favori;
+  (champs.namedItem("libres") as HTMLInputElement).checked = filtres.libres;
   (champs.namedItem("du") as HTMLInputElement).value = filtres.du;
   (champs.namedItem("au") as HTMLInputElement).value = filtres.au;
   (champs.namedItem("tri") as HTMLSelectElement).value = filtres.tri;
@@ -351,6 +387,7 @@ function lireFormulaire(): Filtres {
       themes: donnees.getAll("themes").filter((v) => typeof v === "string"),
       statut: texte("statut") as Statut | "",
       favori: donnees.has("favori"),
+      libres: donnees.has("libres"),
       du: texte("du"),
       au: texte("au"),
       envoi: filtres.envoi,
@@ -449,7 +486,7 @@ function ilYA(iso: string): string {
   return "";
 }
 
-type Modifiable = Pick<Anecdote, "statut" | "favori" | "note">;
+type Modifiable = Pick<Anecdote, "statut" | "favori" | "note" | "lundi" | "rang">;
 
 /**
  * Dernière demande envoyée pour chaque champ de chaque anecdote. Deux clics rapprochés (statut puis
@@ -496,12 +533,19 @@ async function modifier(
     jouer(carte, "joue-refus");
     return false;
   }
+  const lundiAvant = anecdote.lundi;
   const recue = { ...(data as Anecdote) } as Partial<Anecdote>;
   for (const champ of depasses) delete recue[champ];
   Object.assign(anecdote, recue);
   remplirCarte(carte, anecdote);
   signaler(erreur, "");
-  if ("statut" in changement || "favori" in changement) void chargerStatistiques();
+  // Prévue, écartée ou remise en nouvelle : la base a pu changer à la fois le statut et le lundi.
+  if ("statut" in changement || "favori" in changement || "lundi" in changement) {
+    void chargerStatistiques();
+  }
+  if ("lundi" in changement || "statut" in changement || lundiAvant !== anecdote.lundi) {
+    void rafraichirCalendrier();
+  }
   return true;
 }
 
@@ -517,6 +561,13 @@ function remplirCarte(carte: HTMLElement, anecdote: Anecdote): void {
   for (const bouton of carte.querySelectorAll<HTMLButtonElement>(".carte-statuts button")) {
     bouton.ariaPressed = String(bouton.value === anecdote.statut);
   }
+  const prevue = carte.querySelector<HTMLElement>(".carte-prevue");
+  if (prevue) {
+    prevue.textContent = etiquetteLundi(anecdote);
+    prevue.hidden = !anecdote.lundi;
+  }
+  const choixLundi = carte.querySelector<HTMLSelectElement>(".carte-lundi select");
+  if (choixLundi) remplirChoixLundi(choixLundi, anecdote);
   const modif = carte.querySelector(".carte-modif");
   if (modif) {
     modif.textContent =
@@ -577,6 +628,14 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
   suite.addEventListener("click", () => {
     const ouvert = carte.toggleAttribute("data-deplie");
     suite.textContent = ouvert ? "Replier" : "Lire la suite";
+  });
+
+  // Le lundi où elle passera : la base la retient au passage.
+  const choixLundi = q<HTMLSelectElement>(".carte-lundi select");
+  choixLundi.addEventListener("change", () => {
+    const lundi = choixLundi.value || null;
+    const rang = lundi ? remplissageDe(lundi).nombre + 1 : null;
+    void modifier(carte, anecdote, { lundi, rang });
   });
 
   const favori = q<HTMLButtonElement>(".carte-favori");
@@ -879,6 +938,30 @@ trouver("selection-json").addEventListener("click", () => {
   );
 });
 
+// ---------- Calendrier des lundis ----------
+
+/** Les choix de lundi des cartes affichées suivent le remplissage des lundis. */
+function rafraichirChoixLundi(): void {
+  for (const carte of liste.querySelectorAll<HTMLElement>(".carte")) {
+    const anecdote = anecdoteDe.get(carte);
+    const choix = carte.querySelector<HTMLSelectElement>(".carte-lundi select");
+    // Pas sous les doigts de qui est en train de choisir.
+    if (anecdote && choix && document.activeElement !== choix) remplirChoixLundi(choix, anecdote);
+  }
+}
+
+async function rafraichirCalendrier(): Promise<void> {
+  if (await chargerCalendrier()) rafraichirChoixLundi();
+}
+
+let calendrierPrevu: ReturnType<typeof setTimeout> | undefined;
+/** Une autre personne a prévu, déplacé ou retiré une anecdote : le calendrier se relit. */
+function calendrierBientot(): void {
+  clearTimeout(calendrierPrevu);
+  calendrierPrevu = setTimeout(() => void rafraichirCalendrier(), 500);
+  lundis.rafraichirBientot();
+}
+
 // ---------- Temps réel ----------
 
 /** Les données derrière chaque carte affichée, pour la mettre à jour quand une autre la change. */
@@ -1026,6 +1109,7 @@ function ecouter(): void {
       { event: "*", schema: "public", table: "anecdotes" },
       (changement) => {
         if (!ouvert) return;
+        calendrierBientot();
         if (changement.eventType === "INSERT") recevoirArrivee(changement.new.id);
         else if (changement.eventType === "UPDATE") recevoirModification(changement.new);
         else recevoirSuppression(changement.old.id);
@@ -1089,7 +1173,10 @@ async function entrer(id: string, email: string): Promise<void> {
   if (await chargerCatalogue()) construirePuces();
   afficherFiltres();
   ecouter();
-  await Promise.all([chargerStatistiques(), charger()]);
+  // Le lundi de la sortie, les anecdotes prévues passent « lues à l'antenne » (une fois pour toutes).
+  await supabase.rpc("publier_lundis");
+  await Promise.all([chargerStatistiques(), chargerCalendrier(), charger()]);
+  rafraichirChoixLundi();
 }
 
 supabase.auth.onAuthStateChange((evenement, session) => {
