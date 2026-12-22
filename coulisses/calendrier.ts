@@ -8,7 +8,9 @@ const FUSEAU = "Europe/Paris";
 const JOUR_MS = 86_400_000;
 
 /** Le temps de lecture visé quand un lundi n'a pas encore de réglage, en minutes. */
-export const CIBLE_PAR_DEFAUT = 20;
+export const CIBLE_PAR_DEFAUT = 45;
+/** Une lecture à voix haute n'est jamais exacte : un lundi est plein à 5 minutes près. */
+const MARGE_MINUTES = 5;
 
 /** Aujourd'hui à Paris. */
 export function aujourdhui(maintenant = new Date()): string {
@@ -115,12 +117,15 @@ export function dureeLisible(mots: number): string {
 
 export type EtatJauge = "vide" | "partiel" | "plein" | "trop";
 
-/** Plein entre 90 % et 120 % du temps visé : une lecture à voix haute n'est jamais exacte. */
+/**
+ * Plein à 5 minutes près du temps visé (de 40 à 50 min pour 45), en minutes arrondies comme
+ * à l'écran : « 40 min sur 45 » est plein.
+ */
 export function etatJauge(mots: number, cible: number): EtatJauge {
   if (mots === 0) return "vide";
-  const part = minutes(mots) / cible;
-  if (part < 0.9) return "partiel";
-  return part <= 1.2 ? "plein" : "trop";
+  const duree = Math.round(minutes(mots));
+  if (duree < cible - MARGE_MINUTES) return "partiel";
+  return duree <= cible + MARGE_MINUTES ? "plein" : "trop";
 }
 
 export type Remplissage = { lundi: string; mots: number; duree_cible: number; pause: boolean };
@@ -132,9 +137,9 @@ export function lundiConseille(lundis: readonly Remplissage[]): string | undefin
   )?.lundi;
 }
 
-/** Combien de lundis entiers la réserve remplirait. */
+/** Combien de lundis la réserve remplirait, chacun au minimum de sa jauge pleine. */
 export function lundisDeReserve(mots: number, cible: number): number {
-  return Math.floor(minutes(mots) / cible);
+  return Math.floor(Math.round(minutes(mots)) / Math.max(1, cible - MARGE_MINUTES));
 }
 
 /** Pâques (calcul grégorien de Meeus), pour la Pentecôte. */

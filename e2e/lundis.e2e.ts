@@ -60,7 +60,7 @@ test("prévoir une anecdote depuis sa carte : elle est retenue et rangée sur so
 
   // La deuxième se range après la première, une fois le calendrier relu.
   const chat = carte(page, "mon chat").getByLabel("Prévue pour le lundi");
-  await expect(chat.locator(`option[value="${PROCHAIN}"]`)).toContainText("< 1 min sur 20");
+  await expect(chat.locator(`option[value="${PROCHAIN}"]`)).toContainText("< 1 min sur 45");
   await chat.selectOption(PROCHAIN);
   await expect
     .poll(() => trouverLigne(supabase.lignes, "Il est parti avec mon chat")?.rang)
@@ -73,7 +73,7 @@ test("prévoir une anecdote depuis sa carte : elle est retenue et rangée sur so
     "Les pires dates",
     "Les exs de la muerte",
   ]);
-  await expect(bloc.locator(".lundi-total")).toHaveText("< 1 min sur 20 min");
+  await expect(bloc.locator(".lundi-total")).toHaveText("< 1 min sur 45 min");
   await expect(bloc.getByRole("progressbar")).toBeVisible();
   // Le texte entier se lit en dépliant.
   await bloc.locator(".prevue-detail summary").first().click();
@@ -217,15 +217,15 @@ test("la réserve mène aux retenues à prévoir ; les dates qui comptent, aux t
   context,
 }) => {
   await fauxSupabase(context, [
-    // 3 000 mots : 20 minutes à voix haute, un lundi entier.
-    ligne(1, { theme: "dates", texte: "Retenue en attente", statut: "retenue", mots: 3000 }),
+    // 6 750 mots : 45 minutes à voix haute, un lundi entier.
+    ligne(1, { theme: "dates", texte: "Retenue en attente", statut: "retenue", mots: 6750 }),
     ligne(2, { theme: "ex", texte: "Déjà prévue", statut: "retenue", lundi: PROCHAIN, rang: 1 }),
     ligne(3, { theme: "voisins", texte: "Toute nouvelle" }),
   ]);
   await entrer(page);
   await allerAuxLundis(page);
   await expect(page.locator("#reserve-texte")).toHaveText(
-    "1 anecdote retenue pas encore prévue, 20 min à voix haute : de quoi remplir 1 lundi de plus.",
+    "1 anecdote retenue pas encore prévue, 45 min à voix haute : de quoi remplir 1 lundi de plus.",
   );
   await expect(page.locator("#reserve-conseil")).toBeVisible();
   await page.getByRole("button", { name: "Voir la réserve" }).click();
@@ -234,13 +234,15 @@ test("la réserve mène aux retenues à prévoir ; les dates qui comptent, aux t
   await expect(page.getByLabel("Filtrer par statut")).toHaveValue("retenue");
   await expect(page.getByRole("checkbox", { name: "Pas encore prévues" })).toBeChecked();
 
-  // Plus loin dans l'année : six mois de lundis contiennent toujours une date qui compte.
+  // Un mois au départ, puis plus loin : quatre mois de lundis contiennent toujours une date qui
+  // compte (au plus douze semaines entre deux).
   await allerAuxLundis(page);
+  await expect(page.locator("#lundis-a-venir .lundi")).toHaveCount(4);
   for (let i = 0; i < 3; i++) {
     await page.getByRole("button", { name: "4 lundis de plus" }).click();
   }
-  await expect(page.locator("#lundis-a-venir .lundi")).toHaveCount(24);
-  const avecIdees = prochainsLundis(aujourdhui(), 24).find((l) =>
+  await expect(page.locator("#lundis-a-venir .lundi")).toHaveCount(16);
+  const avecIdees = prochainsLundis(aujourdhui(), 16).find((l) =>
     datesDuLundi(l).some((d) => d.themes.length),
   );
   expect(avecIdees).toBeDefined();

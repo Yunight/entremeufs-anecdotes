@@ -1,6 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import {
   aujourdhui,
+  CIBLE_PAR_DEFAUT,
   datesDuLundi,
   dansCombien,
   dureeLisible,
@@ -64,29 +65,32 @@ test("la durée à voix haute d'une liste de mots, lisible", () => {
   expect(dureeLisible(13_500)).toBe("1 h 30");
 });
 
-test("la jauge : vide, en cours, pleine, trop longue", () => {
-  // Cible de 20 minutes, soit 3 000 mots à 150 mots par minute.
-  expect(etatJauge(0, 20)).toBe("vide");
-  expect(etatJauge(1_500, 20)).toBe("partiel");
-  expect(etatJauge(3_000, 20)).toBe("plein");
-  expect(etatJauge(3_500, 20)).toBe("plein");
-  expect(etatJauge(4_000, 20)).toBe("trop");
+test("la jauge : vide, en cours, pleine à 5 minutes près, trop longue", () => {
+  // Cible de 45 minutes, à 150 mots par minute : pleine de 40 à 50 minutes à l'écran.
+  expect(etatJauge(0, CIBLE_PAR_DEFAUT)).toBe("vide");
+  expect(etatJauge(3_000, 45)).toBe("partiel"); // 20 min
+  expect(etatJauge(5_900, 45)).toBe("partiel"); // 39 min
+  expect(etatJauge(5_960, 45)).toBe("plein"); // 39,7 min, affichées « 40 min »
+  expect(etatJauge(6_750, 45)).toBe("plein"); // 45 min
+  expect(etatJauge(7_570, 45)).toBe("plein"); // 50,5 min, affichées « 50 min »
+  expect(etatJauge(7_650, 45)).toBe("trop"); // 51 min
 });
 
 test("le lundi conseillé : le premier à venir qui n'est ni plein ni en pause", () => {
   const lundis = [
-    { lundi: "2026-12-28", mots: 3_000, duree_cible: 20, pause: false },
-    { lundi: "2027-01-04", mots: 0, duree_cible: 20, pause: true },
-    { lundi: "2027-01-11", mots: 1_000, duree_cible: 20, pause: false },
+    { lundi: "2026-12-28", mots: 6_750, duree_cible: 45, pause: false },
+    { lundi: "2027-01-04", mots: 0, duree_cible: 45, pause: true },
+    { lundi: "2027-01-11", mots: 3_000, duree_cible: 45, pause: false },
   ];
   expect(lundiConseille(lundis)).toBe("2027-01-11");
   expect(lundiConseille(lundis.slice(0, 2))).toBeUndefined();
 });
 
-test("la réserve : de quoi remplir combien de lundis", () => {
-  expect(lundisDeReserve(0, 20)).toBe(0);
-  expect(lundisDeReserve(2_999, 20)).toBe(0);
-  expect(lundisDeReserve(9_000, 20)).toBe(3);
+test("la réserve : de quoi remplir combien de lundis, chacun au moins jusqu'à pleine jauge", () => {
+  expect(lundisDeReserve(0, 45)).toBe(0);
+  expect(lundisDeReserve(5_900, 45)).toBe(0); // 39 min
+  expect(lundisDeReserve(6_000, 45)).toBe(1); // 40 min : un lundi plein
+  expect(lundisDeReserve(18_000, 45)).toBe(3); // 2 h
 });
 
 test("la fête des mères : dernier dimanche de mai, sauf s'il tombe à la Pentecôte", () => {

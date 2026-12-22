@@ -124,18 +124,20 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
 Le podcast sort chaque lundi : la page **Lundis** des coulisses range les anecdotes par épisode,
 plusieurs semaines à l'avance, au lieu d'une sélection à la main.
 
-- Chaque lundi est un épisode. Les 12 prochains sont toujours là (trois mois), « 4 lundis de plus »
+- Chaque lundi est un épisode. Les 4 prochains sont toujours là (un mois), « 4 lundis de plus »
   va plus loin ; le lundi de la semaine en tête, les lundis passés repliés en bas (8 à la fois).
 - Prévoir : sur la carte d'une anecdote, le choix **Lundi** liste les lundis à venir avec ce qui y
-  est déjà (« lun. 4 janv. · 12 min sur 20 ») et conseille le premier à remplir. Elle s'ajoute à
+  est déjà (« lun. 4 janv. · 32 min sur 45 ») et conseille le premier à remplir. Elle s'ajoute à
   la fin de l'épisode. Prévue, elle passe « retenue » si elle ne l'était pas ; écartée ou remise
   en « nouvelle », elle quitte son lundi. Filtre « Pas encore prévues » sur la page Anecdotes.
 - Sur un lundi : les anecdotes dans l'ordre de lecture, le texte entier en dépliant, monter,
   descendre, déplacer sur un autre lundi, retirer (elle reste retenue). Une jauge additionne les
-  durées à voix haute (150 mots par minute) face au temps visé, et prévient au-delà de 120 %.
+  durées à voix haute (150 mots par minute) face au temps visé : pleine à 5 minutes près (de 40 à
+  50 min pour 45), elle prévient au-delà.
 - Réglages d'un lundi : un titre (« Spécial Saint-Valentin »), le temps visé, « Pas d'anecdotes ce
   lundi » (vacances, épisode spécial : il ne se choisit plus sur les cartes). Un lundi sans
-  réglage vise le dernier temps choisi par l'équipe, 20 minutes au départ.
+  réglage vise le dernier temps choisi par l'équipe, 45 minutes au départ (les épisodes durent
+  40 à 50 minutes).
 - Le lundi de la sortie, ses anecdotes passent « lues à l'antenne » toutes seules
   (`publier_lundis()`, appelée à l'ouverture des coulisses et de la page Lundis). Si l'une a été
   coupée au montage : « Remettre en réserve » la rend retenue, sans lundi.

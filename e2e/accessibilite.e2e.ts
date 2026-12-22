@@ -100,8 +100,8 @@ for (const [nom, colorScheme] of [
       const [prochain, suivant, apres] = prochainsLundis(aujourdhui(), 3);
       const supabase = await fauxSupabase(context, [
         ligne(1, { statut: "retenue", lundi: lundiDe(aujourdhui()), rang: 1, note: "Coupée ?" }),
-        ligne(2, { statut: "retenue", theme: "dates", lundi: prochain, rang: 1, mots: 3000 }),
-        ligne(3, { statut: "retenue", theme: "voisins", lundi: suivant, rang: 1, mots: 6000 }),
+        ligne(2, { statut: "retenue", theme: "dates", lundi: prochain, rang: 1, mots: 6750 }),
+        ligne(3, { statut: "retenue", theme: "voisins", lundi: suivant, rang: 1, mots: 9000 }),
         ligne(4, { statut: "retenue", theme: "mariages" }),
         ligne(5, { statut: "lue", lundi: decaler(lundiDe(aujourdhui()), -7), rang: 1 }),
       ]);

@@ -26,8 +26,8 @@ import { type Anecdote, COLONNES } from "./donnees.ts";
 import type { Filtres } from "./filtres.ts";
 import { supabase } from "./supabase.ts";
 
-/** Combien de lundis à venir on prépare d'un coup (trois mois), et de combien on va plus loin. */
-const HORIZON_DE_DEPART = 12;
+/** Combien de lundis à venir on montre d'abord (un mois), et de combien on va plus loin. */
+const HORIZON_DE_DEPART = 4;
 const HORIZON_EN_PLUS = 4;
 const PASSES_PAR_PAGE = 8;
 
@@ -46,7 +46,7 @@ let reglages = new Map<string, Reglage>();
 /** Ce qui est déjà prévu, lundi par lundi, à partir de celui de la semaine. */
 let remplissage = new Map<string, { nombre: number; mots: number }>();
 
-/** Le temps visé d'un lundi sans réglage : le dernier choisi par l'équipe, sinon 20 minutes. */
+/** Le temps visé d'un lundi sans réglage : le dernier choisi par l'équipe, sinon 45 minutes. */
 function cibleHabituelle(): number {
   let dernier: Reglage | undefined;
   for (const r of reglages.values()) {
