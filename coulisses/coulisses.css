@@ -897,18 +897,25 @@ main {
   @apply max-w-4xl;
 }
 
+/* La réserve en une ligne : un repère, pas un panneau qui pousse le prochain lundi plus bas. */
 .reserve {
-  > p {
-    @apply text-base;
-  }
+  @apply flex flex-wrap items-center gap-x-3 gap-y-2 rounded-box border border-base-content/20 bg-base-100 px-4 py-3;
+}
+
+.reserve-ligne {
+  @apply flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-x-3 gap-y-1;
 
   #reserve-texte {
-    @apply font-semibold;
+    @apply font-semibold wrap-anywhere;
   }
 }
 
 .reserve-conseil {
-  @apply rounded-field bg-primary px-3 py-1.5 text-sm font-semibold text-primary-content;
+  @apply rounded-field bg-primary px-2 py-0.5 text-sm font-semibold text-primary-content;
+}
+
+.reserve-avance {
+  @apply w-full text-sm text-base-content/80;
 }
 
 .lundis-section {
@@ -931,6 +938,27 @@ main {
   &[data-etat="pause"] {
     @apply border-dashed;
   }
+
+  /* Le lundi à enregistrer : la boîte la plus marquée de la page. */
+  &[data-prochain] {
+    @apply border-4 shadow-[0.4rem_0.4rem_0_var(--ombre)];
+
+    .lundi-entete h2 {
+      @apply text-3xl;
+    }
+  }
+
+  /* L'épisode en ligne n'est plus à préparer : seulement ce qui a été lu. */
+  &[data-sorti] {
+    .prevue-dessin,
+    .prevue-extrait {
+      @apply hidden;
+    }
+  }
+}
+
+.lundi-etiquette {
+  @apply mb-1 inline-block rounded-field bg-neutral px-2 py-0.5 font-titre text-sm tracking-wide text-neutral-content uppercase;
 }
 
 .lundi-entete {

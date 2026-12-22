@@ -30,6 +30,35 @@ const prevue = (page: Page, jour: string, texte: string) =>
   lundi(page, jour).locator(".prevue", { hasText: texte });
 const trouverLigne = (lignes: Ligne[], texte: string) => lignes.find((l) => l.texte === texte);
 
+test("la page met le prochain lundi en premier, l'épisode en ligne après", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, [
+    ligne(1, { theme: "dates", texte: "En ligne", statut: "lue", lundi: CETTE_SEMAINE, rang: 1 }),
+    ligne(2, { theme: "ex", texte: "À lire lundi", statut: "retenue", lundi: PROCHAIN, rang: 1 }),
+    ligne(3, { theme: "voisins", texte: "En réserve", statut: "retenue" }),
+  ]);
+  await entrer(page);
+  await allerAuxLundis(page);
+  const premier = page.locator("#lundis-a-venir .lundi").first();
+  await expect(premier).toHaveAttribute("data-lundi", PROCHAIN);
+  await expect(premier).toHaveAttribute("data-prochain", "");
+  await expect(premier).toContainText("Prochain épisode");
+  await expect(page.locator("#lundis-a-venir .lundi[data-prochain]")).toHaveCount(1);
+  // La réserve tient en une ligne, sans titre ; l'épisode en ligne vient après ceux à venir.
+  await expect(page.getByRole("heading", { name: "La réserve" })).toHaveCount(0);
+  const ordre = await page.evaluate(() => {
+    const avant = (a: string, b: string) =>
+      Boolean(
+        document.querySelector(a)!.compareDocumentPosition(document.querySelector(b)!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    return [avant("#reserve-texte", "#lundis-a-venir"), avant("#lundis-a-venir", "#lundi-semaine")];
+  });
+  expect(ordre).toEqual([true, true]);
+});
+
 test("prévoir une anecdote depuis sa carte : elle est retenue et rangée sur son lundi", async ({
   page,
   context,
@@ -125,9 +154,7 @@ test("sur un lundi : changer l'ordre, déplacer sur un autre lundi, retirer", as
   // Retirée : elle retourne dans la réserve, toujours retenue.
   await prevue(page, PROCHAIN, "Deuxième").getByRole("button", { name: "Retirer" }).click();
   await expect(textes).toHaveText(["Première"]);
-  await expect(page.locator("#reserve-texte")).toContainText(
-    "1 anecdote retenue pas encore prévue",
-  );
+  await expect(page.locator("#reserve-texte")).toContainText("1 retenue pas encore prévue");
   expect(trouverLigne(supabase.lignes, "Deuxième")).toMatchObject({
     lundi: null,
     rang: null,
@@ -163,6 +190,7 @@ test("le lundi de la sortie : lue à l'antenne, puis remise en réserve si coup�
   expect(supabase.publications).toBeGreaterThan(0);
 
   await allerAuxLundis(page);
+  await expect(page.getByRole("heading", { name: "En ligne", exact: true })).toBeVisible();
   const semaine = page.locator("#lundi-semaine .lundi");
   await expect(semaine.locator(".lundi-quand")).toHaveText(
     CETTE_SEMAINE === aujourdhui() ? "en ligne aujourd'hui" : "en ligne depuis lundi",
@@ -225,7 +253,7 @@ test("la réserve mène aux retenues à prévoir ; les dates qui comptent, aux t
   await entrer(page);
   await allerAuxLundis(page);
   await expect(page.locator("#reserve-texte")).toHaveText(
-    "1 anecdote retenue pas encore prévue, 45 min à voix haute : de quoi remplir 1 lundi de plus.",
+    "1 retenue pas encore prévue · 45 min · de quoi remplir 1 lundi",
   );
   await expect(page.locator("#reserve-conseil")).toBeVisible();
   await page.getByRole("button", { name: "Voir la réserve" }).click();

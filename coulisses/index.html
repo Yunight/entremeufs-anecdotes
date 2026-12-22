@@ -212,28 +212,30 @@
       <section id="page-lundis" class="page page-large" aria-labelledby="lundis-titre" hidden>
         <h1 id="lundis-titre">Les lundis</h1>
         <p class="page-intro">
-          Le podcast sort chaque lundi. Prévois les anecdotes de chaque épisode, dans l'ordre, des
-          semaines à l'avance : le lundi de la sortie, elles passent « lues à l'antenne ».
+          Le podcast sort chaque lundi : prévois ses anecdotes, dans l'ordre, des semaines à
+          l'avance.
         </p>
-        <section class="panneau reserve" aria-labelledby="reserve-titre">
-          <h2 id="reserve-titre">La réserve</h2>
-          <p id="reserve-texte"></p>
-          <p id="avance-texte"></p>
-          <p id="reserve-conseil" class="reserve-conseil" hidden>
-            C'est le moment de relancer un appel aux anecdotes sur Insta.
+        <!-- La réserve en une ligne : le lundi à enregistrer passe avant. -->
+        <section class="reserve" aria-label="La réserve">
+          <p class="reserve-ligne">
+            <span id="reserve-texte"></span>
+            <span id="reserve-conseil" class="reserve-conseil" hidden>
+              C'est le moment de relancer un appel aux anecdotes sur Insta.
+            </span>
           </p>
           <button id="voir-reserve" class="btn btn-sm btn-neutral" type="button">
             Voir la réserve
           </button>
+          <p id="avance-texte" class="reserve-avance"></p>
         </section>
         <p id="erreur-lundis" class="alert alert-error" role="alert" hidden></p>
-        <h2 class="lundis-section">Cette semaine</h2>
-        <ol id="lundi-semaine" class="lundis" aria-label="Cette semaine"></ol>
         <h2 class="lundis-section">À venir</h2>
         <ol id="lundis-a-venir" class="lundis" aria-label="Lundis à venir"></ol>
         <button id="plus-lundis" class="btn btn-primary self-center" type="button">
           4 lundis de plus
         </button>
+        <h2 class="lundis-section">En ligne</h2>
+        <ol id="lundi-semaine" class="lundis" aria-label="En ligne"></ol>
         <details id="passes" class="passes">
           <summary>Lundis passés</summary>
           <ol id="lundis-passes" class="lundis" aria-label="Lundis passés"></ol>

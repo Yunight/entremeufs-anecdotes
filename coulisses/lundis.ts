@@ -24,7 +24,7 @@ import {
 import { themeDe, titreTheme, vignette } from "./catalogue.ts";
 import { type Anecdote, COLONNES } from "./donnees.ts";
 import type { Filtres } from "./filtres.ts";
-import { dansLOrdre } from "./lundis-logique.ts";
+import { dansLOrdre, texteReserve } from "./lundis-logique.ts";
 import { supabase } from "./supabase.ts";
 
 /** Combien de lundis à venir on montre d'abord (un mois), et de combien on va plus loin. */
@@ -314,7 +314,13 @@ export function brancherLundis(outils: Outils): {
     return item;
   }
 
-  function blocLundi(lundi: string, anecdotes: Anecdote[], jour: string): HTMLLIElement {
+  /** `prochain` : le lundi à enregistrer, mis en avant en tête de page. */
+  function blocLundi(
+    lundi: string,
+    anecdotes: Anecdote[],
+    jour: string,
+    prochain = false,
+  ): HTMLLIElement {
     const sorti = lundi <= jour;
     const reglage = reglageDe(lundi);
     const ordre = dansLOrdre(anecdotes);
@@ -325,9 +331,11 @@ export function brancherLundis(outils: Outils): {
     bloc.dataset.lundi = lundi;
     bloc.dataset.etat = reglage.pause ? "pause" : etat;
     bloc.toggleAttribute("data-sorti", sorti);
+    bloc.toggleAttribute("data-prochain", prochain);
 
     const entete = element("header", "lundi-entete");
     const nom = element("div", "lundi-nom");
+    if (prochain) nom.append(element("p", "lundi-etiquette", "Prochain épisode"));
     nom.append(element("h2", "", nomDuJour(lundi, jour)));
     const quand = sorti
       ? lundi === jour
@@ -489,7 +497,9 @@ export function brancherLundis(outils: Outils): {
     outils.quandCalendrierChange();
 
     listeSemaine.replaceChildren(blocLundi(lundiDe(jour), parLundi(prevues, lundiDe(jour)), jour));
-    listeAVenir.replaceChildren(...avenir.map((l) => blocLundi(l, parLundi(prevues, l), jour)));
+    listeAVenir.replaceChildren(
+      ...avenir.map((l, i) => blocLundi(l, parLundi(prevues, l), jour, i === 0)),
+    );
 
     // La réserve : les retenues pas encore prévues.
     const mots = ((reserve.data ?? []) as { mots: number }[]).reduce(
@@ -499,15 +509,7 @@ export function brancherLundis(outils: Outils): {
     const nombre = reserve.data?.length ?? 0;
     const cible = cibleHabituelle();
     const lundis = lundisDeReserve(mots, cible);
-    reserveTexte.textContent = nombre
-      ? `${nombre} anecdote${nombre > 1 ? "s" : ""} retenue${nombre > 1 ? "s" : ""} pas encore prévue${
-          nombre > 1 ? "s" : ""
-        }, ${dureeLisible(mots)} à voix haute : ${
-          lundis
-            ? `de quoi remplir ${lundis} lundi${lundis > 1 ? "s" : ""} de plus.`
-            : "pas encore de quoi remplir un lundi."
-        }`
-      : "Aucune anecdote retenue en attente d'un lundi.";
+    reserveTexte.textContent = texteReserve(nombre, mots, cible);
     reserveConseil.hidden = lundis > 1;
     // Les lundis prêts à la suite, à partir de la semaine prochaine : l'avance réelle.
     const pret = (l: Remplissage) =>

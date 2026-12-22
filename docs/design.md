@@ -124,8 +124,10 @@ Tableau de bord de l'équipe, à `/coulisses/`, non indexé par les moteurs de r
 Le podcast sort chaque lundi : la page **Lundis** des coulisses range les anecdotes par épisode,
 plusieurs semaines à l'avance, au lieu d'une sélection à la main.
 
-- Chaque lundi est un épisode. Les 4 prochains sont toujours là (un mois), « 4 lundis de plus »
-  va plus loin ; le lundi de la semaine en tête, les lundis passés repliés en bas (8 à la fois).
+- Chaque lundi est un épisode. En haut, la réserve en une ligne, puis le **prochain épisode**, le
+  lundi à enregistrer, mis en avant. Les 4 prochains sont toujours là (un mois), « 4 lundis de
+  plus » va plus loin ; l'épisode en ligne (le lundi de la semaine) vient après, en compact, et
+  les lundis passés repliés en bas (8 à la fois).
 - Prévoir : sur la carte d'une anecdote, le choix **Lundi** liste les lundis à venir avec ce qui y
   est déjà (« lun. 4 janv. · 32 min sur 45 ») et conseille le premier à remplir. Elle s'ajoute à
   la fin de l'épisode. Prévue, elle passe « retenue » si elle ne l'était pas ; écartée ou remise
@@ -141,7 +143,8 @@ plusieurs semaines à l'avance, au lieu d'une sélection à la main.
 - Le lundi de la sortie, ses anecdotes passent « lues à l'antenne » toutes seules
   (`publier_lundis()`, appelée à l'ouverture des coulisses et de la page Lundis). Si l'une a été
   coupée au montage : « Remettre en réserve » la rend retenue, sans lundi.
-- La réserve : les retenues pas encore prévues, leur durée, et combien de lundis elles remplissent.
+- La réserve, en une ligne : les retenues pas encore prévues, leur durée, et combien de lundis
+  elles remplissent (« 2 retenues pas encore prévues · 19 min · pas de quoi remplir un lundi »).
   À un lundi ou moins, un rappel de relancer un appel aux anecdotes sur Insta.
 - Les dates qui comptent s'affichent sur leur semaine (Nouvel An, Saint-Valentin, 8 mars, fête des
   mères, grandes vacances, rentrée, Halloween, Noël, sortie de la BD), avec un lien vers les
