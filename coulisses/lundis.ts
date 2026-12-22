@@ -185,6 +185,20 @@ export function brancherLundis(outils: Outils): {
     horizon += HORIZON_EN_PLUS;
     void afficher();
   });
+  // Les menus « … » se ferment d'un clic ailleurs ou avec Échap, comme celui du compte.
+  document.addEventListener("click", (evenement) => {
+    for (const menu of page.querySelectorAll<HTMLDetailsElement>(".prevue-menu[open]")) {
+      if (!menu.contains(evenement.target as Node)) menu.open = false;
+    }
+  });
+  document.addEventListener("keydown", (evenement) => {
+    if (evenement.key !== "Escape") return;
+    for (const menu of page.querySelectorAll<HTMLDetailsElement>(".prevue-menu[open]")) {
+      const dedans = menu.contains(document.activeElement);
+      menu.open = false;
+      if (dedans) menu.querySelector("summary")?.focus();
+    }
+  });
   passes.addEventListener("toggle", () => {
     if (passes.open) void afficherPasses();
   });
@@ -218,9 +232,12 @@ export function brancherLundis(outils: Outils): {
     await afficher();
   }
 
-  /** Après un changement, le focus revient sur le même bouton, même si la page s'est redessinée. */
-  async function puisRedessiner(action: Promise<unknown>): Promise<void> {
-    const cle = (document.activeElement as HTMLElement | null)?.dataset.cle;
+  /**
+   * Après un changement, le focus revient sur le même bouton (ou sur celui que `cle` désigne),
+   * même si la page s'est redessinée.
+   */
+  async function puisRedessiner(action: Promise<unknown>, cleVoulue?: string): Promise<void> {
+    const cle = cleVoulue ?? (document.activeElement as HTMLElement | null)?.dataset.cle;
     await action;
     await afficher();
     if (!cle) return;
@@ -256,8 +273,8 @@ export function brancherLundis(outils: Outils): {
     if (anecdote.note) detail.append(element("p", "prevue-note", `Note : ${anecdote.note}`));
     item.append(detail);
 
-    const actions = element("div", "prevue-actions");
     if (sorti) {
+      const actions = element("div", "prevue-actions");
       if (anecdote.statut === "lue") {
         const remettre = bouton("Remettre en réserve", "btn-ghost", `${anecdote.id}:remettre`);
         remettre.title = "Coupée au montage : elle redevient retenue, sans lundi.";
@@ -267,51 +284,67 @@ export function brancherLundis(outils: Outils): {
         );
         actions.append(remettre);
       }
+      item.append(actions);
     } else {
-      const deplacerDansLaListe = (sens: -1 | 1) => {
-        const ordre = [...voisines];
-        [ordre[position], ordre[position + sens]] = [ordre[position + sens], ordre[position]];
-        const changements = ordre
+      item.append(menuAnecdote(anecdote, voisines, position));
+    }
+    return item;
+  }
+
+  /** « … » : monter, descendre, déplacer, retirer. Rangés : rien ne se touche par mégarde. */
+  function menuAnecdote(
+    anecdote: Anecdote,
+    voisines: Anecdote[],
+    position: number,
+  ): HTMLDetailsElement {
+    const menu = element("details", "dropdown dropdown-end prevue-menu");
+    const ouvrir = element("summary", "btn btn-sm btn-ghost btn-square");
+    const cle = `${anecdote.id}:menu`;
+    ouvrir.dataset.cle = cle;
+    const points = element("span", "", "…");
+    points.ariaHidden = "true";
+    ouvrir.append(points, element("span", "sr-only", "Plus d'actions"));
+    const liste = element("ul", "menu dropdown-content");
+    menu.append(ouvrir, liste);
+
+    const action = (texte: string, faire: () => Promise<unknown>, desactivee = false) => {
+      const choix = element("button", "", texte);
+      choix.type = "button";
+      choix.disabled = desactivee;
+      choix.addEventListener("click", () => void puisRedessiner(faire(), cle));
+      const ligne = element("li", desactivee ? "menu-disabled" : "");
+      ligne.append(choix);
+      liste.append(ligne);
+    };
+    const echanger = (sens: -1 | 1) => {
+      const ordre = [...voisines];
+      [ordre[position], ordre[position + sens]] = [ordre[position + sens], ordre[position]];
+      return Promise.all(
+        ordre
           .map((a, i) => ({ a, rang: i + 1 }))
           .filter(({ a, rang }) => a.rang !== rang)
-          .map(({ a, rang }) => changer(a, { rang }));
-        void puisRedessiner(Promise.all(changements));
-      };
-      const monter = bouton("↑", "btn-ghost btn-square", `${anecdote.id}:monter`);
-      monter.ariaLabel = "Monter d'une place";
-      monter.disabled = position === 0;
-      monter.addEventListener("click", () => deplacerDansLaListe(-1));
-      const descendre = bouton("↓", "btn-ghost btn-square", `${anecdote.id}:descendre`);
-      descendre.ariaLabel = "Descendre d'une place";
-      descendre.disabled = position === voisines.length - 1;
-      descendre.addEventListener("click", () => deplacerDansLaListe(1));
-
-      const deplacer = element("select", "select select-sm prevue-deplacer");
-      deplacer.dataset.cle = `${anecdote.id}:deplacer`;
-      deplacer.ariaLabel = "Déplacer vers un autre lundi";
-      deplacer.append(new Option("Déplacer…", ""));
-      for (const { lundi, pause } of lundisAVenir()) {
-        if (lundi === anecdote.lundi) continue;
-        const option = new Option(`${nomCourt(lundi)}${pause ? " · pas d'anecdotes" : ""}`, lundi);
-        option.disabled = pause;
-        deplacer.append(option);
-      }
-      deplacer.addEventListener("change", () => {
-        const lundi = deplacer.value;
-        if (!lundi) return;
-        void puisRedessiner(changer(anecdote, { lundi, rang: remplissageDe(lundi).nombre + 1 }));
-      });
-
-      const retirer = bouton("Retirer", "btn-ghost", `${anecdote.id}:retirer`);
-      retirer.title = "Elle retourne dans la réserve, toujours retenue.";
-      retirer.addEventListener(
-        "click",
-        () => void puisRedessiner(changer(anecdote, { lundi: null })),
+          .map(({ a, rang }) => changer(a, { rang })),
       );
-      actions.append(monter, descendre, deplacer, retirer);
+    };
+    if (position > 0) action("Monter d'une place", () => echanger(-1));
+    if (position < voisines.length - 1) action("Descendre d'une place", () => echanger(1));
+    for (const { lundi, pause } of lundisAVenir()) {
+      if (lundi === anecdote.lundi) continue;
+      action(
+        `Déplacer vers ${nomCourt(lundi)}${pause ? " · pas d'anecdotes" : ""}`,
+        () => changer(anecdote, { lundi, rang: remplissageDe(lundi).nombre + 1 }),
+        pause,
+      );
     }
-    item.append(actions);
-    return item;
+    action("Retirer du lundi", () => changer(anecdote, { lundi: null }));
+    // Un seul menu ouvert à la fois.
+    menu.addEventListener("toggle", () => {
+      if (!menu.open) return;
+      for (const autre of page.querySelectorAll<HTMLDetailsElement>(".prevue-menu[open]")) {
+        if (autre !== menu) autre.open = false;
+      }
+    });
+    return menu;
   }
 
   /** `prochain` : le lundi à enregistrer, mis en avant en tête de page. */

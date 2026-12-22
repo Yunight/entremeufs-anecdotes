@@ -121,6 +121,7 @@ for (const [nom, colorScheme] of [
       );
       await page.locator(`.lundi[data-lundi="${prochain}"] .lundi-reglages summary`).click();
       await page.locator(`.lundi[data-lundi="${prochain}"] .prevue-detail summary`).click();
+      await page.locator(`.lundi[data-lundi="${suivant}"] .prevue-menu summary`).click();
       await page.getByText("Lundis passés", { exact: true }).click();
       await expect(page.locator("#lundis-passes .prevue")).toHaveCount(1);
       await verifier(page);

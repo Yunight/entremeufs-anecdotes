@@ -128,31 +128,40 @@ test("sur un lundi : changer l'ordre, déplacer sur un autre lundi, retirer", as
   await allerAuxLundis(page);
   const textes = lundi(page, PROCHAIN).locator(".prevue-extrait");
   await expect(textes).toHaveText(["Première", "Deuxième", "Troisième"]);
+  // Les actions de chaque anecdote sont rangées derrière « … ».
+  await expect(lundi(page, PROCHAIN).getByRole("button", { name: "Retirer du lundi" })).toHaveCount(
+    0,
+  );
+  const menu = (texte: string) => prevue(page, PROCHAIN, texte).locator(".prevue-menu");
 
-  // Au clavier : le focus suit l'anecdote qui descend.
-  await expect(
-    prevue(page, PROCHAIN, "Première").getByRole("button", { name: "Monter d'une place" }),
-  ).toBeDisabled();
-  const descendre = () =>
-    prevue(page, PROCHAIN, "Première").getByRole("button", { name: "Descendre d'une place" });
-  await descendre().focus();
+  // La première ne monte pas ; au clavier, le focus revient sur le « … » de celle qui descend.
+  await menu("Première").locator("summary").click();
+  await expect(menu("Première").getByRole("button", { name: "Monter d'une place" })).toHaveCount(0);
+  await menu("Première").getByRole("button", { name: "Descendre d'une place" }).focus();
   await page.keyboard.press("Enter");
   await expect(textes).toHaveText(["Deuxième", "Première", "Troisième"]);
-  await expect(descendre()).toBeFocused();
+  await expect(menu("Première").locator("summary")).toBeFocused();
+  await expect(menu("Première")).not.toHaveAttribute("open");
   expect(supabase.lignes.map((l) => [l.texte, l.rang])).toEqual([
     ["Première", 2],
     ["Deuxième", 1],
     ["Troisième", 3],
   ]);
 
-  await prevue(page, PROCHAIN, "Troisième")
-    .getByLabel("Déplacer vers un autre lundi")
-    .selectOption(SUIVANT);
+  // La dernière ne descend pas ; elle part sur un autre lundi.
+  await menu("Troisième").locator("summary").click();
+  await expect(
+    menu("Troisième").getByRole("button", { name: "Descendre d'une place" }),
+  ).toHaveCount(0);
+  await menu("Troisième")
+    .getByRole("button", { name: `Déplacer vers ${nomCourt(SUIVANT)}` })
+    .click();
   await expect(textes).toHaveText(["Deuxième", "Première"]);
   await expect(lundi(page, SUIVANT).locator(".prevue-extrait")).toHaveText(["Troisième"]);
 
   // Retirée : elle retourne dans la réserve, toujours retenue.
-  await prevue(page, PROCHAIN, "Deuxième").getByRole("button", { name: "Retirer" }).click();
+  await menu("Deuxième").locator("summary").click();
+  await menu("Deuxième").getByRole("button", { name: "Retirer du lundi" }).click();
   await expect(textes).toHaveText(["Première"]);
   await expect(page.locator("#reserve-texte")).toContainText("1 retenue pas encore prévue");
   expect(trouverLigne(supabase.lignes, "Deuxième")).toMatchObject({
@@ -160,6 +169,41 @@ test("sur un lundi : changer l'ordre, déplacer sur un autre lundi, retirer", as
     rang: null,
     statut: "retenue",
   });
+});
+
+test("le menu « … » se ferme d'un clic ailleurs ou avec Échap ; un lundi en pause n'est pas proposé", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { theme: "ex", texte: "Seule", statut: "retenue", lundi: PROCHAIN, rang: 1 }),
+  ]);
+  supabase.lundis.push({
+    lundi: SUIVANT,
+    titre: null,
+    duree_cible: 45,
+    pause: true,
+    modifie_le: new Date().toISOString(),
+  });
+  await entrer(page);
+  await allerAuxLundis(page);
+  const menu = prevue(page, PROCHAIN, "Seule").locator(".prevue-menu");
+  const plus = menu.locator("summary");
+  await expect(plus).toHaveAccessibleName("Plus d'actions");
+
+  await plus.click();
+  await expect(menu).toHaveAttribute("open");
+  await expect(
+    menu.getByRole("button", { name: `Déplacer vers ${nomCourt(SUIVANT)} · pas d'anecdotes` }),
+  ).toBeDisabled();
+  await page.getByRole("heading", { name: "Les lundis" }).click();
+  await expect(menu).not.toHaveAttribute("open");
+
+  await plus.click();
+  await expect(menu).toHaveAttribute("open");
+  await page.keyboard.press("Escape");
+  await expect(menu).not.toHaveAttribute("open");
+  await expect(plus).toBeFocused();
 });
 
 test("le lundi de la sortie : lue à l'antenne, puis remise en réserve si coupée au montage", async ({
@@ -324,6 +368,8 @@ test("rien ne déborde sur la page des lundis, même avec un très long mot", as
   const bloc = lundi(page, PROCHAIN);
   await bloc.locator(".prevue-detail summary").click();
   await bloc.getByText("Réglages du lundi").click();
+  await bloc.locator(".prevue-menu summary").click();
+  await expect(bloc.getByRole("button", { name: "Retirer du lundi" })).toBeVisible();
   await expect(bloc.locator(".prevue-note")).toBeVisible();
   await attendreRienQuiDeborde(page);
 });

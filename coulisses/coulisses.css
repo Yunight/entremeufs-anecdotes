@@ -1070,9 +1070,27 @@ main {
 
 .prevue-actions {
   @apply flex basis-full flex-wrap items-center justify-end gap-1;
+}
 
-  .select {
-    @apply w-auto max-w-full min-w-0 border-neutral/50;
+/* « … » en haut à droite de l'anecdote ; le menu s'ouvre vers la gauche, sans sortir de l'écran. */
+.prevue-menu {
+  @apply ml-auto shrink-0;
+
+  summary {
+    @apply text-lg leading-none;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  .dropdown-content {
+    @apply z-20 mt-1 w-60 max-w-[calc(100vw-2rem)] rounded-box border-2 border-neutral bg-base-100 p-1 shadow-[0.25rem_0.25rem_0_var(--ombre)];
+  }
+
+  button {
+    @apply wrap-anywhere;
   }
 }
 

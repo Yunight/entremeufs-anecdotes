@@ -132,7 +132,8 @@ plusieurs semaines à l'avance, au lieu d'une sélection à la main.
   est déjà (« lun. 4 janv. · 32 min sur 45 ») et conseille le premier à remplir. Elle s'ajoute à
   la fin de l'épisode. Prévue, elle passe « retenue » si elle ne l'était pas ; écartée ou remise
   en « nouvelle », elle quitte son lundi. Filtre « Pas encore prévues » sur la page Anecdotes.
-- Sur un lundi : les anecdotes dans l'ordre de lecture, le texte entier en dépliant, monter,
+- Sur un lundi : les anecdotes dans l'ordre de lecture, le texte entier en dépliant. Les actions
+  sont rangées derrière « … » (rien ne se touche par mégarde pendant une lecture) : monter,
   descendre, déplacer sur un autre lundi, retirer (elle reste retenue). Une jauge additionne les
   durées à voix haute (150 mots par minute) face au temps visé : pleine à 5 minutes près (de 40 à
   50 min pour 45), elle prévient au-delà.
