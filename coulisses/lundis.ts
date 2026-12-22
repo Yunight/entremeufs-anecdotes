@@ -24,6 +24,7 @@ import {
 import { themeDe, titreTheme, vignette } from "./catalogue.ts";
 import { type Anecdote, COLONNES } from "./donnees.ts";
 import type { Filtres } from "./filtres.ts";
+import { dansLOrdre } from "./lundis-logique.ts";
 import { supabase } from "./supabase.ts";
 
 /** Combien de lundis à venir on montre d'abord (un mois), et de combien on va plus loin. */
@@ -154,13 +155,6 @@ function bouton(texte: string, classe: string, cle: string): HTMLButtonElement {
   b.type = "button";
   b.dataset.cle = cle;
   return b;
-}
-
-/** Dans l'ordre de l'épisode ; à place égale (deux ajouts en même temps), la plus ancienne. */
-function dansLOrdre(anecdotes: Anecdote[]): Anecdote[] {
-  return [...anecdotes].sort(
-    (a, b) => (a.rang ?? 1000) - (b.rang ?? 1000) || a.cree_le.localeCompare(b.cree_le),
-  );
 }
 
 export function brancherLundis(outils: Outils): {
