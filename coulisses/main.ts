@@ -91,6 +91,8 @@ function montrer(ecran: Ecran, nom?: string): void {
   menu.hidden = ecran !== "coulisses";
   if (ecran === "coulisses") afficherPage();
   else {
+    pageAffichee = undefined;
+    lundis.fermerFocus();
     for (const page of [tableau, pageLundis, pageEquipe, pageProfil, pageFormulaire]) {
       page.hidden = true;
     }
@@ -109,8 +111,13 @@ function pageDemandee(): Page {
   const ancre = location.hash.slice(1);
   // Le formulaire public ne se règle que par une admin.
   if (ancre === "formulaire") return moi?.role === "admin" ? ancre : "anecdotes";
-  return ancre === "lundis" || ancre === "equipe" || ancre === "profil" ? ancre : "anecdotes";
+  // `#lundis/AAAA-MM-JJ/N` : la page Lundis, un lundi ouvert en grand.
+  if (ancre === "lundis" || ancre.startsWith("lundis/")) return "lundis";
+  return ancre === "equipe" || ancre === "profil" ? ancre : "anecdotes";
 }
+
+/** La page à l'écran : d'un lundi en grand à la page Lundis, rien à relire. */
+let pageAffichee: Page | undefined;
 
 let moi: Membre | undefined;
 const equipe = brancherEquipe({
@@ -160,6 +167,7 @@ const lundis = brancherLundis({
     chargerStatistiquesBientot();
   },
   quandCalendrierChange: () => rafraichirChoixLundi(),
+  demanderConfirmation,
   montrerAnecdotes: (choisis) => {
     changerFiltres({ ...lireFiltres(""), ...choisis });
     location.hash = "anecdotes";
@@ -180,7 +188,11 @@ function afficherPage(): void {
     else lien.ariaCurrent = null;
   }
   menuCompte.open = false;
-  if (page === "lundis") void lundis.afficher();
+  if (page === "lundis") {
+    if (pageAffichee === "lundis") lundis.suivreAdresse();
+    else void lundis.afficher();
+  } else lundis.fermerFocus();
+  pageAffichee = page;
   if (page === "equipe") void equipe.afficherEquipe();
   if (page === "profil") equipe.afficherProfil();
   if (page === "formulaire") void formulairePublic.afficher();

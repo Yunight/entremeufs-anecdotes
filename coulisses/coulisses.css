@@ -957,6 +957,10 @@ main {
   }
 }
 
+.lundi-ouvrir {
+  @apply self-start;
+}
+
 .lundi-etiquette {
   @apply mb-1 inline-block rounded-field bg-neutral px-2 py-0.5 font-titre text-sm tracking-wide text-neutral-content uppercase;
 }
@@ -1031,25 +1035,17 @@ main {
   @apply size-10 shrink-0 rounded-md bg-(--papier-dessin) object-contain p-0.5;
 }
 
-.prevue-detail {
+.prevue-corps {
   @apply min-w-0 flex-1 basis-48;
-
-  summary {
-    @apply grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-2 rounded-field;
-    list-style: none;
-
-    &::-webkit-details-marker {
-      display: none;
-    }
-  }
-
-  &[open] .prevue-extrait {
-    @apply hidden;
-  }
 }
 
+.prevue-tete {
+  @apply flex items-baseline justify-between gap-x-2;
+}
+
+/* Le titre ouvre l'anecdote en grand. */
 .prevue-theme {
-  @apply text-sm leading-snug font-bold;
+  @apply min-w-0 rounded-sm text-sm leading-snug font-bold wrap-anywhere underline decoration-base-content/30 underline-offset-4 hover:decoration-current;
 }
 
 .prevue-duree {
@@ -1057,11 +1053,7 @@ main {
 }
 
 .prevue-extrait {
-  @apply col-span-2 line-clamp-2 text-sm text-base-content/80 wrap-anywhere;
-}
-
-.prevue-texte {
-  @apply mt-2 text-[1.0625rem] leading-relaxed whitespace-pre-line wrap-anywhere text-pretty;
+  @apply line-clamp-2 text-sm text-base-content/80 wrap-anywhere;
 }
 
 .prevue-note {
@@ -1149,4 +1141,86 @@ main {
   .select {
     @apply w-auto max-w-full min-w-0 grow border-neutral/50 sm:grow-0;
   }
+}
+
+/* ---------- Le mode focus : un lundi en grand, pendant l'enregistrement ---------- */
+/* Deux personnes lisent sur le même portable, à 60-80 cm : texte très gros (réglable), lignes
+   courtes, contraste du thème. Rien ne bouge : ni animation, ni son. */
+
+.focus {
+  @apply m-0 h-dvh max-h-none w-full max-w-none border-0 bg-base-100 p-0 text-base-content;
+
+  &[open] {
+    @apply flex flex-col;
+  }
+
+  &::backdrop {
+    @apply bg-base-100;
+  }
+}
+
+.focus-barre {
+  @apply flex flex-wrap items-center gap-x-4 gap-y-2 border-b-2 border-neutral px-4 py-2;
+}
+
+.focus-titre {
+  @apply text-xl leading-tight;
+}
+
+.focus-points {
+  @apply flex flex-wrap gap-1;
+}
+
+.focus-position {
+  @apply font-titre text-lg uppercase tabular-nums;
+}
+
+.focus-outils {
+  @apply ml-auto flex items-center gap-1;
+}
+
+.focus-anecdote {
+  @apply min-h-0 flex-1 overflow-y-auto px-4 py-6 outline-none sm:px-8;
+}
+
+/* `ch` suit la taille du texte : des lignes d'environ 60 signes, quelle que soit la taille. */
+.focus-colonne {
+  @apply mx-auto max-w-[60ch];
+  font-size: var(--taille-focus, 30px);
+}
+
+.focus-entete {
+  @apply mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-base;
+}
+
+.focus-dessin {
+  @apply size-16 shrink-0 rounded-md bg-(--papier-dessin) object-contain p-1;
+}
+
+.focus-nom {
+  @apply min-w-0;
+}
+
+.focus-theme {
+  @apply font-titre text-3xl leading-tight uppercase wrap-anywhere;
+}
+
+.focus-duree {
+  @apply text-base-content/80 tabular-nums;
+}
+
+.focus-reserve {
+  @apply ml-auto;
+}
+
+.focus-note {
+  @apply mb-4 border-l-8 border-primary py-1 pl-4 text-[0.75em] leading-snug font-semibold wrap-anywhere;
+}
+
+.focus-texte {
+  @apply leading-normal text-pretty whitespace-pre-line wrap-anywhere;
+}
+
+.focus-nav {
+  @apply flex justify-between gap-2 border-t-2 border-neutral px-4 py-3;
 }

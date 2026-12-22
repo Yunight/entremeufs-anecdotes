@@ -24,7 +24,8 @@ import {
 import { themeDe, titreTheme, vignette } from "./catalogue.ts";
 import { type Anecdote, COLONNES } from "./donnees.ts";
 import type { Filtres } from "./filtres.ts";
-import { dansLOrdre, texteReserve } from "./lundis-logique.ts";
+import { brancherFocus } from "./focus.ts";
+import { adresseFocus, dansLOrdre, lireAdresseFocus, texteReserve } from "./lundis-logique.ts";
 import { supabase } from "./supabase.ts";
 
 /** Combien de lundis à venir on montre d'abord (un mois), et de combien on va plus loin. */
@@ -137,6 +138,7 @@ type Outils = {
   quandCalendrierChange: () => void;
   /** Ouvre la page Anecdotes avec ces filtres. */
   montrerAnecdotes: (filtres: Partial<Filtres>) => void;
+  demanderConfirmation: (titre: string, texte: string, bouton: string) => Promise<boolean>;
 };
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -160,6 +162,10 @@ function bouton(texte: string, classe: string, cle: string): HTMLButtonElement {
 export function brancherLundis(outils: Outils): {
   afficher: () => Promise<void>;
   rafraichirBientot: () => void;
+  /** L'adresse a changé sur la page Lundis : ouvre ou ferme le mode focus, sans tout relire. */
+  suivreAdresse: () => void;
+  /** On quitte la page Lundis : rien ne reste par-dessus. */
+  fermerFocus: () => void;
 } {
   const { trouver, signaler } = outils;
   const page = trouver("page-lundis");
@@ -177,6 +183,53 @@ export function brancherLundis(outils: Outils): {
   /** Les réglages ouverts restent ouverts quand la page se redessine. */
   const reglagesOuverts = new Set<string>();
   let generation = 0;
+
+  const focus = brancherFocus({
+    trouver,
+    demanderConfirmation: outils.demanderConfirmation,
+    charger: async (lundi) => {
+      const { data, error } = await supabase.from("anecdotes").select(COLONNES).eq("lundi", lundi);
+      return error ? undefined : (data as Anecdote[]);
+    },
+    remettreEnReserve: async (anecdote) => {
+      // Déjà passée « lue » (le lundi est sorti) : elle redevient retenue.
+      const fait = await changer(
+        anecdote,
+        anecdote.statut === "lue" ? { statut: "retenue", lundi: null } : { lundi: null },
+      );
+      await afficher();
+      return fait;
+    },
+    quandFerme: (lundi) => {
+      // Le bouton qui l'a ouvert reprend le focus ; redessiné entre-temps, celui de son lundi.
+      if (page.contains(document.activeElement)) return;
+      page.querySelector<HTMLElement>(`.lundi[data-lundi="${lundi}"] .lundi-ouvrir`)?.focus();
+    },
+  });
+
+  /** Un lien vers le mode focus : il s'ouvre sur place, et « Précédent » le referme. */
+  function lienFocus(lien: HTMLAnchorElement, lundi: string, place: number): void {
+    lien.href = `#${adresseFocus(lundi, place)}`;
+    lien.addEventListener("click", (evenement) => {
+      // Ctrl-clic, clic du milieu : un nouvel onglet, comme tout lien.
+      if (evenement.button || evenement.ctrlKey || evenement.metaKey || evenement.shiftKey) return;
+      evenement.preventDefault();
+      history.pushState({ focus: true }, "", lien.href);
+      void focus.ouvrir(lundi, place);
+    });
+  }
+
+  function suivreAdresse(): void {
+    const ancre = location.hash.slice(1);
+    const voulu = lireAdresseFocus(ancre);
+    if (voulu) {
+      void focus.ouvrir(voulu.lundi, voulu.place);
+      return;
+    }
+    focus.fermer();
+    // Une adresse tordue (pas un lundi) : la page Lundis, simplement.
+    if (ancre.startsWith("lundis/")) history.replaceState(null, "", "#lundis");
+  }
 
   trouver("voir-reserve").addEventListener("click", () =>
     outils.montrerAnecdotes({ statut: "retenue", libres: true }),
@@ -247,6 +300,7 @@ export function brancherLundis(outils: Outils): {
   }
 
   function blocAnecdote(
+    lundi: string,
     anecdote: Anecdote,
     voisines: Anecdote[],
     position: number,
@@ -261,17 +315,16 @@ export function brancherLundis(outils: Outils): {
       Object.assign(dessin, { src: vignette(theme.dessin), alt: "", width: 40, height: 40 });
       item.append(dessin);
     }
-    // Le titre et le début du texte ; le texte entier en dépliant.
-    const detail = element("details", "prevue-detail");
-    const resume = element("summary");
-    resume.append(
-      element("strong", "prevue-theme", titreTheme(anecdote.theme)),
-      element("span", "prevue-duree", dureeLisible(anecdote.mots)),
-      element("span", "prevue-extrait", anecdote.texte),
-    );
-    detail.append(resume, element("p", "prevue-texte", anecdote.texte));
-    if (anecdote.note) detail.append(element("p", "prevue-note", `Note : ${anecdote.note}`));
-    item.append(detail);
+    // Le titre et le début du texte ; le texte entier en grand, d'un clic sur le titre.
+    const corps = element("div", "prevue-corps");
+    const tete = element("p", "prevue-tete");
+    const lien = element("a", "prevue-theme", titreTheme(anecdote.theme));
+    lien.title = "Lire en grand";
+    lienFocus(lien, lundi, position + 1);
+    tete.append(lien, element("span", "prevue-duree", dureeLisible(anecdote.mots)));
+    corps.append(tete, element("p", "prevue-extrait", anecdote.texte));
+    if (anecdote.note) corps.append(element("p", "prevue-note", `Note : ${anecdote.note}`));
+    item.append(corps);
 
     if (sorti) {
       const actions = element("div", "prevue-actions");
@@ -421,9 +474,17 @@ export function brancherLundis(outils: Outils): {
     }
 
     if (ordre.length) {
+      const ouvrir = element(
+        "a",
+        `btn lundi-ouvrir ${prochain ? "btn-primary" : sorti ? "btn-sm btn-ghost" : "btn-sm btn-neutral"}`,
+        "Ouvrir en grand",
+      );
+      ouvrir.ariaLabel = `Ouvrir en grand : ${nomDuJour(lundi, jour)}`;
+      lienFocus(ouvrir, lundi, 1);
+      bloc.append(ouvrir);
       const liste = element("ol", "lundi-anecdotes");
       liste.ariaLabel = `Anecdotes du ${nomDuJour(lundi, jour)}`;
-      ordre.forEach((a, i) => liste.append(blocAnecdote(a, ordre, i, sorti)));
+      ordre.forEach((a, i) => liste.append(blocAnecdote(lundi, a, ordre, i, sorti)));
       bloc.append(liste);
     } else if (!reglage.pause) {
       const vide = element(
@@ -556,6 +617,7 @@ export function brancherLundis(outils: Outils): {
         : `Prêts d'avance : ${suite} lundi${suite > 1 ? "s" : ""} à la suite.`;
 
     if (passes.open) await afficherPasses();
+    suivreAdresse();
   }
 
   async function afficherPasses(): Promise<void> {
@@ -578,5 +640,5 @@ export function brancherLundis(outils: Outils): {
     }, 500);
   }
 
-  return { afficher, rafraichirBientot };
+  return { afficher, rafraichirBientot, suivreAdresse, fermerFocus: () => focus.fermer() };
 }

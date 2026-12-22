@@ -104,9 +104,11 @@ test("prévoir une anecdote depuis sa carte : elle est retenue et rangée sur so
   ]);
   await expect(bloc.locator(".lundi-total")).toHaveText("< 1 min sur 45 min");
   await expect(bloc.getByRole("progressbar")).toBeVisible();
-  // Le texte entier se lit en dépliant.
-  await bloc.locator(".prevue-detail summary").first().click();
-  await expect(bloc.locator(".prevue-texte").first()).toHaveText("Il est venu avec sa mère");
+  // Le texte entier se lit en grand.
+  await bloc.getByRole("link", { name: "Les pires dates" }).click();
+  await expect(page.locator("#focus .focus-texte")).toHaveText("Il est venu avec sa mère");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#focus")).toBeHidden();
 
   // « Pas encore prévues » : il n'en reste aucune.
   await page.getByRole("link", { name: "Anecdotes" }).click();
@@ -366,7 +368,6 @@ test("rien ne déborde sur la page des lundis, même avec un très long mot", as
   await entrer(page);
   await allerAuxLundis(page);
   const bloc = lundi(page, PROCHAIN);
-  await bloc.locator(".prevue-detail summary").click();
   await bloc.getByText("Réglages du lundi").click();
   await bloc.locator(".prevue-menu summary").click();
   await expect(bloc.getByRole("button", { name: "Retirer du lundi" })).toBeVisible();

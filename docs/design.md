@@ -132,11 +132,20 @@ plusieurs semaines à l'avance, au lieu d'une sélection à la main.
   est déjà (« lun. 4 janv. · 32 min sur 45 ») et conseille le premier à remplir. Elle s'ajoute à
   la fin de l'épisode. Prévue, elle passe « retenue » si elle ne l'était pas ; écartée ou remise
   en « nouvelle », elle quitte son lundi. Filtre « Pas encore prévues » sur la page Anecdotes.
-- Sur un lundi : les anecdotes dans l'ordre de lecture, le texte entier en dépliant. Les actions
+- Sur un lundi : les anecdotes dans l'ordre de lecture (titre, début du texte, note). Les actions
   sont rangées derrière « … » (rien ne se touche par mégarde pendant une lecture) : monter,
   descendre, déplacer sur un autre lundi, retirer (elle reste retenue). Une jauge additionne les
   durées à voix haute (150 mots par minute) face au temps visé : pleine à 5 minutes près (de 40 à
   50 min pour 45), elle prévient au-delà.
+- **Mode focus**, pour l'enregistrement (deux personnes lisent à tour de rôle sur un même
+  portable) : « Ouvrir en grand » sur un lundi, ou un clic sur le titre d'une anecdote, ouvre
+  l'épisode en plein écran, une anecdote à la fois, en très gros (30 px au départ, de 20 à 48 avec
+  A− / A+ ou les touches − et +, gardé sur ce navigateur). ← et → changent d'anecdote, Espace et ↓
+  font défiler le texte, Échap ou ✕ referme ; « 2/5 · reste ~31 min » dit où on en est. L'écran
+  ne se met pas en veille, ⛶ passe en plein écran. Une seule action change l'épisode, après
+  confirmation : « Pas lue → réserve ». L'adresse `#lundis/AAAA-MM-JJ/N` garde la place : recharger
+  rouvre la même anecdote. Si une autre personne range ou retire pendant la lecture, l'anecdote à
+  l'écran reste (retirée : la suivante). Ni son, ni animation (`coulisses/focus.ts`).
 - Réglages d'un lundi : un titre (« Spécial Saint-Valentin »), le temps visé, « Pas d'anecdotes ce
   lundi » (vacances, épisode spécial : il ne se choisit plus sur les cartes). Un lundi sans
   réglage vise le dernier temps choisi par l'équipe, 45 minutes au départ (les épisodes durent

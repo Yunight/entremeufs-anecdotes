@@ -416,6 +416,64 @@
       </li>
     </template>
 
+    <!-- Le mode focus : un lundi en grand, une anecdote à la fois, pendant l'enregistrement. -->
+    <dialog id="focus" class="focus" aria-labelledby="focus-titre">
+      <header class="focus-barre">
+        <h2 id="focus-titre" class="focus-titre"></h2>
+        <ol id="focus-points" class="focus-points" aria-label="Anecdotes de l'épisode"></ol>
+        <p id="focus-position" class="focus-position" aria-live="polite"></p>
+        <div class="focus-outils">
+          <button id="focus-moins" class="btn btn-sm btn-ghost" type="button">
+            <span aria-hidden="true">A−</span><span class="sr-only">Texte plus petit</span>
+          </button>
+          <button id="focus-plus" class="btn btn-sm btn-ghost" type="button">
+            <span aria-hidden="true">A+</span><span class="sr-only">Texte plus grand</span>
+          </button>
+          <button
+            id="focus-plein-ecran"
+            class="btn btn-sm btn-ghost btn-square"
+            type="button"
+            hidden
+          >
+            <span aria-hidden="true">⛶</span><span class="sr-only">Plein écran</span>
+          </button>
+          <button id="focus-fermer" class="btn btn-sm btn-neutral btn-square" type="button">
+            <span aria-hidden="true">✕</span><span class="sr-only">Fermer le mode focus</span>
+          </button>
+        </div>
+      </header>
+      <article
+        id="focus-anecdote"
+        class="focus-anecdote"
+        tabindex="-1"
+        aria-labelledby="focus-theme"
+      >
+        <div class="focus-colonne">
+          <div class="focus-entete">
+            <img id="focus-dessin" class="focus-dessin" alt="" width="64" height="64" />
+            <div class="focus-nom">
+              <h3 id="focus-theme" class="focus-theme"></h3>
+              <p id="focus-duree" class="focus-duree"></p>
+            </div>
+            <button id="focus-reserve" class="btn btn-sm btn-ghost focus-reserve" type="button">
+              Pas lue <span aria-hidden="true">→</span><span class="sr-only">: remettre en</span>
+              réserve
+            </button>
+          </div>
+          <p id="focus-note" class="focus-note" hidden></p>
+          <p id="focus-texte" class="focus-texte"></p>
+        </div>
+      </article>
+      <nav class="focus-nav" aria-label="Changer d'anecdote">
+        <button id="focus-precedente" class="btn btn-neutral" type="button">
+          <span aria-hidden="true">←</span> Précédente
+        </button>
+        <button id="focus-suivante" class="btn btn-primary" type="button">
+          Suivante <span aria-hidden="true">→</span>
+        </button>
+      </nav>
+    </dialog>
+
     <dialog id="confirmer" class="modal" aria-labelledby="confirmer-titre">
       <form class="modal-box" method="dialog">
         <h2 id="confirmer-titre">Supprimer cette anecdote ?</h2>

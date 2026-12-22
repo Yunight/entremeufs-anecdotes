@@ -120,10 +120,29 @@ for (const [nom, colorScheme] of [
         "trop",
       );
       await page.locator(`.lundi[data-lundi="${prochain}"] .lundi-reglages summary`).click();
-      await page.locator(`.lundi[data-lundi="${prochain}"] .prevue-detail summary`).click();
       await page.locator(`.lundi[data-lundi="${suivant}"] .prevue-menu summary`).click();
       await page.getByText("Lundis passés", { exact: true }).click();
       await expect(page.locator("#lundis-passes .prevue")).toHaveCount(1);
+      await verifier(page);
+    });
+
+    test("les coulisses : un lundi en grand, pendant l'enregistrement", async ({
+      page,
+      context,
+    }) => {
+      const [prochain] = prochainsLundis(aujourdhui(), 1);
+      await fauxSupabase(context, [
+        ligne(1, { statut: "retenue", lundi: prochain, rang: 1, note: "Léa la lit" }),
+        ligne(2, { statut: "retenue", theme: "dates", lundi: prochain, rang: 2 }),
+      ]);
+      await page.goto(`/coulisses/${retourDuLien(EQUIPE)}`);
+      await expect(page.locator("#compte-nom")).toHaveText("animatrice");
+      await page.getByRole("link", { name: "Lundis" }).click();
+      await page
+        .locator(`.lundi[data-lundi="${prochain}"]`)
+        .getByRole("link", { name: /Ouvrir en grand/ })
+        .click();
+      await expect(page.locator("#focus .focus-note")).toBeVisible();
       await verifier(page);
     });
   });
