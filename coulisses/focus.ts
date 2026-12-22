@@ -21,6 +21,8 @@ const CLE_TAILLE = "coulisses:taille-focus";
 
 type Outils = {
   trouver: <T extends HTMLElement>(id: string) => T;
+  /** Un message sur la page, quand le mode focus n'a pas pu s'ouvrir ("" l'efface). */
+  signaler: (message: string) => void;
   /** Les anecdotes du lundi, dans n'importe quel ordre ; rien si la base ne répond pas. */
   charger: (lundi: string) => Promise<Anecdote[] | undefined>;
   /** Pas lue à l'antenne : elle quitte le lundi, toujours retenue. Vrai si la base l'a pris. */
@@ -61,6 +63,7 @@ export function brancherFocus(outils: Outils): Focus {
   const precedente = trouver<HTMLButtonElement>("focus-precedente");
   const suivante = trouver<HTMLButtonElement>("focus-suivante");
   const pleinEcran = trouver<HTMLButtonElement>("focus-plein-ecran");
+  const erreur = trouver("focus-erreur");
 
   let lundi: string | undefined;
   let anecdotes: Anecdote[] = [];
@@ -70,6 +73,8 @@ export function brancherFocus(outils: Outils): Focus {
   /** Fermé par `fermer()` (l'adresse a déjà changé) plutôt que par ✕ ou Échap. */
   let parLeCode = false;
   let verrou: WakeLockSentinel | undefined;
+  /** Le dernier essai d'ouverture a échoué : son message est sur la page. */
+  let echec = false;
   let taille = lireTaille(lireTailleGardee());
 
   function appliquerTaille(nouvelle: number): void {
@@ -117,8 +122,14 @@ export function brancherFocus(outils: Outils): Focus {
     history.replaceState(history.state, "", `#${adresseFocus(lundi, place)}`);
   }
 
+  function prevenir(message: string): void {
+    erreur.textContent = message;
+    erreur.hidden = message === "";
+  }
+
   /** Une autre anecdote : en haut de son texte, que Espace et ↓ font défiler. */
   function allerA(nouvelle: number): void {
+    prevenir("");
     place = bornerPlace(nouvelle, anecdotes.length);
     dessiner();
     article.scrollTop = 0;
@@ -144,7 +155,15 @@ export function brancherFocus(outils: Outils): Focus {
   async function ouvrir(nouveau: string, voulue: number): Promise<void> {
     const numero = ++generation;
     const liste = await outils.charger(nouveau);
-    if (numero !== generation || !liste) return;
+    if (numero !== generation) return;
+    if (!liste) {
+      // Déjà ouvert, on garde ce qu'on lit ; fermé, on le dit au lieu de ne rien faire.
+      if (!dialogue.open) {
+        echec = true;
+        outils.signaler("Impossible d'ouvrir ce lundi en grand. Réessaie.");
+      }
+      return;
+    }
     const ordre = dansLOrdre(liste);
     if (ordre.length === 0) {
       fermer();
@@ -167,6 +186,9 @@ export function brancherFocus(outils: Outils): Focus {
     dessiner();
     if (anecdotes[place - 1].id !== avant) article.scrollTop = 0;
     if (!dialogue.open) {
+      if (echec) outils.signaler("");
+      echec = false;
+      prevenir("");
       dialogue.showModal();
       article.focus({ preventScroll: true });
       void garderEveille();
@@ -208,7 +230,9 @@ export function brancherFocus(outils: Outils): Focus {
   pleinEcran.addEventListener("click", () => {
     const changer = document.fullscreenElement
       ? document.exitFullscreen()
-      : dialogue.requestFullscreen();
+      : // Toute la page : un <dialog> ne peut pas passer en plein écran, et le mode focus
+        // reste par-dessus.
+        document.documentElement.requestFullscreen();
     void changer.catch(() => {});
   });
 
@@ -221,7 +245,8 @@ export function brancherFocus(outils: Outils): Focus {
       "Remettre en réserve",
     );
     if (!oui) return;
-    await outils.remettreEnReserve(anecdote);
+    const fait = await outils.remettreEnReserve(anecdote);
+    prevenir(fait ? "" : "La remise en réserve n'est pas passée. Réessaie.");
     if (dialogue.open) article.focus({ preventScroll: true });
   });
 

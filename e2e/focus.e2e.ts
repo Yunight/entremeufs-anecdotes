@@ -275,6 +275,126 @@ test("revenir en arrière ferme le mode focus", async ({ page, context }) => {
   await expect(page.locator("#tableau")).toBeVisible();
 });
 
+test("« Plein écran » passe tout l'écran ; fermer le mode focus en sort", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, troisAnecdotes());
+  await entrer(page);
+  await allerAuxLundis(page);
+  await ouvrirEnGrand(page);
+  const bouton = focus(page).getByRole("button", { name: "Plein écran" });
+  test.skip(!(await bouton.isVisible()), "Ce navigateur n'a pas de plein écran (iPhone).");
+  const enPleinEcran = () => page.evaluate(() => document.fullscreenElement !== null);
+  await bouton.click();
+  await expect.poll(enPleinEcran).toBe(true);
+  await expect(texte(page)).toBeVisible();
+  await focus(page).getByRole("button", { name: "Fermer le mode focus" }).click();
+  await expect(focus(page)).toBeHidden();
+  await expect.poll(enPleinEcran).toBe(false);
+});
+
+test("un double clic sur « Ouvrir en grand », puis Échap : le mode focus ne revient pas seul", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, troisAnecdotes());
+  await entrer(page);
+  await allerAuxLundis(page);
+  await lundi(page, PROCHAIN)
+    .getByRole("link", { name: /Ouvrir en grand/ })
+    .dblclick();
+  await expect(focus(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(focus(page)).toBeHidden();
+  await expect(page).toHaveURL(/#lundis$/);
+  // Une action qui redessine la page ne le rouvre pas.
+  const menu = lundi(page, PROCHAIN).locator(".prevue").first().locator(".prevue-menu");
+  await menu.locator("summary").click();
+  await menu.getByRole("button", { name: "Descendre d'une place" }).click();
+  await expect(lundi(page, PROCHAIN).locator(".prevue-extrait").first()).toHaveText(
+    "Deuxième histoire",
+  );
+  await expect(focus(page)).toBeHidden();
+});
+
+test("un lundi qui ne se charge pas : un message, et un nouvel essai l'ouvre", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, troisAnecdotes());
+  await entrer(page);
+  await allerAuxLundis(page);
+  await page.route(
+    /\/rest\/v1\/anecdotes\?.*lundi=eq\./,
+    (route) =>
+      route.fulfill({
+        status: 500,
+        json: { message: "panne" },
+        headers: { "access-control-allow-origin": "*" },
+      }),
+    { times: 1 },
+  );
+  await lundi(page, PROCHAIN)
+    .getByRole("link", { name: /Ouvrir en grand/ })
+    .click();
+  await expect(page.locator("#erreur-lundis")).toHaveText(
+    "Impossible d'ouvrir ce lundi en grand. Réessaie.",
+  );
+  await expect(focus(page)).toBeHidden();
+  await ouvrirEnGrand(page);
+  await expect(texte(page)).toHaveText("Première histoire");
+});
+
+test("« Pas lue → réserve » en panne : le message s'affiche dans le mode focus", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, troisAnecdotes());
+  await entrer(page);
+  await allerAuxLundis(page);
+  await ouvrirEnGrand(page);
+  const erreur = focus(page).locator("#focus-erreur");
+  const remettre = async () => {
+    await focus(page).getByRole("button", { name: "Pas lue : remettre en réserve" }).click();
+    await page.locator("#confirmer").getByRole("button", { name: "Remettre en réserve" }).click();
+  };
+  supabase.panneAuProchainChangement = true;
+  await remettre();
+  await expect(erreur).toHaveText("La remise en réserve n'est pas passée. Réessaie.");
+  await expect(texte(page)).toHaveText("Première histoire");
+  // Le nouvel essai passe : le message s'en va.
+  await remettre();
+  await expect(texte(page)).toHaveText("Deuxième histoire");
+  await expect(erreur).toBeHidden();
+});
+
+test("revenir en arrière ne laisse aucune fenêtre par-dessus la page", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, [
+    ...troisAnecdotes(),
+    ligne(9, { theme: "mariages", texte: "En réserve", statut: "retenue" }),
+  ]);
+  await entrer(page);
+  await allerAuxLundis(page);
+  await ouvrirEnGrand(page);
+  await focus(page).getByRole("button", { name: "Pas lue : remettre en réserve" }).click();
+  await expect(page.locator("#confirmer")).toBeVisible();
+  await page.goBack();
+  await expect(focus(page)).toBeHidden();
+  await expect(page.locator("#confirmer")).toBeHidden();
+  await expect(lundi(page, PROCHAIN).locator(".prevue-extrait")).toHaveCount(3);
+
+  // La fenêtre de la réserve se ferme aussi quand on quitte la page.
+  await lundi(page, PROCHAIN).getByRole("button", { name: "Ajouter depuis la réserve" }).click();
+  await expect(page.locator("#ajout-reserve")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#tableau")).toBeVisible();
+  await expect(page.locator("#ajout-reserve")).toBeHidden();
+});
+
 test("rien ne déborde dans le mode focus, même au plus grand avec un très long mot", async ({
   page,
   context,

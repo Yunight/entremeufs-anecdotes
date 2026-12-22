@@ -1086,6 +1086,11 @@ main {
   @apply flex flex-wrap items-start gap-x-3 gap-y-2 rounded-field border-2 border-neutral/25 bg-base-100 p-2 sm:p-3;
 }
 
+/* La place et le dessin ; sur un téléphone, l'un sous l'autre pour laisser la largeur au texte. */
+.prevue-repere {
+  @apply flex shrink-0 items-start gap-x-3 gap-y-2 max-sm:flex-col max-sm:items-center;
+}
+
 .prevue-rang {
   @apply grid size-8 shrink-0 place-items-center rounded-full bg-neutral font-titre text-lg text-neutral-content;
 }
@@ -1094,8 +1099,9 @@ main {
   @apply size-10 shrink-0 rounded-md bg-(--papier-dessin) object-contain p-0.5;
 }
 
+/* Base nulle : le « … » reste sur la ligne du thème ; « Remettre en réserve » passe dessous. */
 .prevue-corps {
-  @apply min-w-0 flex-1 basis-48;
+  @apply min-w-0 flex-1 basis-0;
 }
 
 .prevue-tete {
@@ -1108,7 +1114,7 @@ main {
 }
 
 .prevue-duree {
-  @apply text-sm text-base-content/75 tabular-nums;
+  @apply shrink-0 text-sm whitespace-nowrap text-base-content/75 tabular-nums;
 }
 
 .prevue-extrait {
@@ -1270,6 +1276,11 @@ main {
 
 .focus-reserve {
   @apply ml-auto;
+}
+
+/* À taille normale : un message, pas le texte qu'on lit. */
+.focus-erreur {
+  @apply mb-4 text-base;
 }
 
 .focus-note {

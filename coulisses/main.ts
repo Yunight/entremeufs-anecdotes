@@ -25,7 +25,7 @@ import {
   chargerCalendrier,
   etiquetteLundi,
   remplirChoixLundi,
-  remplissageDe,
+  rangSuivant,
 } from "./lundis.ts";
 import { quandRevenue, signalerNouveautes } from "./pastille.ts";
 import { supabase } from "./supabase.ts";
@@ -189,8 +189,9 @@ function afficherPage(): void {
   }
   menuCompte.open = false;
   if (page === "lundis") {
-    if (pageAffichee === "lundis") lundis.suivreAdresse();
-    else void lundis.afficher();
+    // L'adresse ouvre (ou ferme) le mode focus ; la page se charge en arrivant.
+    lundis.suivreAdresse();
+    if (pageAffichee !== "lundis") void lundis.afficher();
   } else lundis.fermerFocus();
   pageAffichee = page;
   if (page === "equipe") void equipe.afficherEquipe();
@@ -199,7 +200,12 @@ function afficherPage(): void {
 }
 
 window.addEventListener("hashchange", () => {
-  if (!menu.hidden) afficherPage();
+  if (menu.hidden) return;
+  // « Précédent » ou un lien : la question ou la fenêtre ouverte par-dessus n'a plus lieu d'être.
+  for (const fenetre of [confirmer, trouver<HTMLDialogElement>("ajout-reserve")]) {
+    if (fenetre.open) fenetre.close();
+  }
+  afficherPage();
 });
 
 function signaler(zone: HTMLElement, message: string): void {
@@ -646,7 +652,7 @@ function creerCarte(anecdote: Anecdote): HTMLElement {
   const choixLundi = q<HTMLSelectElement>(".carte-lundi select");
   choixLundi.addEventListener("change", () => {
     const lundi = choixLundi.value || null;
-    const rang = lundi ? remplissageDe(lundi).nombre + 1 : null;
+    const rang = lundi ? rangSuivant(lundi) : null;
     void modifier(carte, anecdote, { lundi, rang });
   });
 

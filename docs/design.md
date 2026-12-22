@@ -125,7 +125,7 @@ Le podcast sort chaque lundi : la page **Lundis** des coulisses range les anecdo
 plusieurs semaines à l'avance, au lieu d'une sélection à la main.
 
 - Chaque lundi est un épisode. En haut, la réserve en une ligne, puis le **prochain épisode**, le
-  lundi à enregistrer, mis en avant. Les 4 prochains sont toujours là (un mois), « 4 lundis de
+  lundi à enregistrer (le premier qui n'est pas en pause), mis en avant. Les 4 prochains sont toujours là (un mois), « 4 lundis de
   plus » va plus loin ; l'épisode en ligne (le lundi de la semaine) vient après, en compact, et
   les lundis passés repliés en bas (8 à la fois).
 - Prévoir : sur la carte d'une anecdote, le choix **Lundi** liste les lundis à venir avec ce qui y

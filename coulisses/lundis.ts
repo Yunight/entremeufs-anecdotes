@@ -47,7 +47,9 @@ export type Reglage = {
 let horizon = HORIZON_DE_DEPART;
 let reglages = new Map<string, Reglage>();
 /** Ce qui est déjà prévu, lundi par lundi, à partir de celui de la semaine. */
-let remplissage = new Map<string, { nombre: number; mots: number }>();
+/** `dernierRang` : la plus grande place prise ; une anecdote retirée laisse un trou. */
+type Plein = { nombre: number; mots: number; dernierRang: number };
+let remplissage = new Map<string, Plein>();
 
 /** Le temps visé d'un lundi sans réglage : le dernier choisi par l'équipe, sinon 45 minutes. */
 function cibleHabituelle(): number {
@@ -64,8 +66,13 @@ export function reglageDe(lundi: string): Reglage {
   );
 }
 
-export function remplissageDe(lundi: string): { nombre: number; mots: number } {
-  return remplissage.get(lundi) ?? { nombre: 0, mots: 0 };
+export function remplissageDe(lundi: string): Plein {
+  return remplissage.get(lundi) ?? { nombre: 0, mots: 0, dernierRang: 0 };
+}
+
+/** La place d'une anecdote qu'on ajoute à ce lundi : après la dernière, même s'il y a un trou. */
+export function rangSuivant(lundi: string): number {
+  return remplissageDe(lundi).dernierRang + 1;
 }
 
 /** Les lundis qu'une carte peut choisir, avec ce qui y est déjà prévu. */
@@ -80,14 +87,19 @@ export function lundisAVenir(jour = aujourdhui()): Remplissage[] {
 export async function chargerCalendrier(jour = aujourdhui()): Promise<boolean> {
   const [lus, prevues] = await Promise.all([
     supabase.from("lundis").select("lundi, titre, duree_cible, pause, modifie_le").order("lundi"),
-    supabase.from("anecdotes").select("lundi, mots").gte("lundi", lundiDe(jour)),
+    supabase.from("anecdotes").select("lundi, mots, rang").gte("lundi", lundiDe(jour)),
   ]);
   if (lus.error || prevues.error) return false;
   reglages = new Map((lus.data as Reglage[]).map((r) => [r.lundi, r]));
   remplissage = new Map();
-  for (const { lundi, mots } of prevues.data as { lundi: string; mots: number }[]) {
+  type Prevue = { lundi: string; mots: number; rang: number | null };
+  for (const { lundi, mots, rang } of prevues.data as Prevue[]) {
     const actuel = remplissageDe(lundi);
-    remplissage.set(lundi, { nombre: actuel.nombre + 1, mots: actuel.mots + (mots ?? 0) });
+    remplissage.set(lundi, {
+      nombre: actuel.nombre + 1,
+      mots: actuel.mots + (mots ?? 0),
+      dernierRang: Math.max(actuel.dernierRang, rang ?? 0),
+    });
   }
   return true;
 }
@@ -187,6 +199,7 @@ export function brancherLundis(outils: Outils): {
 
   const focus = brancherFocus({
     trouver,
+    signaler: (message) => signaler(erreur, message),
     demanderConfirmation: outils.demanderConfirmation,
     charger: async (lundi) => {
       const { data, error } = await supabase.from("anecdotes").select(COLONNES).eq("lundi", lundi);
@@ -226,7 +239,8 @@ export function brancherLundis(outils: Outils): {
       // Ctrl-clic, clic du milieu : un nouvel onglet, comme tout lien.
       if (evenement.button || evenement.ctrlKey || evenement.metaKey || evenement.shiftKey) return;
       evenement.preventDefault();
-      history.pushState({ focus: true }, "", lien.href);
+      // Un double clic n'ajoute qu'une étape : « Précédent » ressort bien du mode focus.
+      if (location.hash !== lien.hash) history.pushState({ focus: true }, "", lien.href);
       void focus.ouvrir(lundi, place);
     });
   }
@@ -320,13 +334,16 @@ export function brancherLundis(outils: Outils): {
   ): HTMLLIElement {
     const item = element("li", "prevue");
     item.dataset.id = anecdote.id;
-    item.append(element("span", "prevue-rang", String(position + 1)));
+    // La place et le dessin : côte à côte, l'un sous l'autre sur un téléphone.
+    const repere = element("div", "prevue-repere");
+    repere.append(element("span", "prevue-rang", String(position + 1)));
     const theme = themeDe(anecdote.theme);
     if (theme) {
       const dessin = element("img", "prevue-dessin");
       Object.assign(dessin, { src: vignette(theme.dessin), alt: "", width: 40, height: 40 });
-      item.append(dessin);
+      repere.append(dessin);
     }
+    item.append(repere);
     // Le titre et le début du texte ; le texte entier en grand, d'un clic sur le titre.
     const corps = element("div", "prevue-corps");
     const tete = element("p", "prevue-tete");
@@ -397,7 +414,7 @@ export function brancherLundis(outils: Outils): {
       if (lundi === anecdote.lundi) continue;
       action(
         `Déplacer vers ${nomCourt(lundi)}${pause ? " · pas d'anecdotes" : ""}`,
-        () => changer(anecdote, { lundi, rang: remplissageDe(lundi).nombre + 1 }),
+        () => changer(anecdote, { lundi, rang: rangSuivant(lundi) }),
         pause,
       );
     }
@@ -604,8 +621,10 @@ export function brancherLundis(outils: Outils): {
     outils.quandCalendrierChange();
 
     listeSemaine.replaceChildren(blocLundi(lundiDe(jour), parLundi(prevues, lundiDe(jour)), jour));
+    // Le prochain épisode : le premier lundi à venir qui n'est pas en pause.
+    const prochain = avenir.find((l) => !reglageDe(l).pause);
     listeAVenir.replaceChildren(
-      ...avenir.map((l, i) => blocLundi(l, parLundi(prevues, l), jour, i === 0)),
+      ...avenir.map((l) => blocLundi(l, parLundi(prevues, l), jour, l === prochain)),
     );
 
     // La réserve : les retenues pas encore prévues.
@@ -630,7 +649,8 @@ export function brancherLundis(outils: Outils): {
         : `Prêts d'avance : ${suite} lundi${suite > 1 ? "s" : ""} à la suite.`;
 
     if (passes.open) await afficherPasses();
-    suivreAdresse();
+    // Ouvert, le mode focus suit ce qui a changé ; fermé, seule la navigation le rouvre.
+    if (focus.estOuvert()) suivreAdresse();
   }
 
   async function afficherPasses(): Promise<void> {

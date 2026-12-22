@@ -305,6 +305,102 @@ test("réserve vide : la fenêtre mène aux nouvelles à trier", async ({ page, 
   await expect(page.locator(".carte")).toContainText("Toute nouvelle");
 });
 
+/** Une anecdote retirée a laissé un trou : places 1 et 3 sur le prochain lundi. */
+function avecUnTrou(arrivee: Partial<Ligne>): Ligne[] {
+  return [
+    ligne(1, { theme: "ex", texte: "Première", statut: "retenue", lundi: PROCHAIN, rang: 1 }),
+    ligne(2, { theme: "dates", texte: "Dernière", statut: "retenue", lundi: PROCHAIN, rang: 3 }),
+    // Plus ancienne que les deux : à place égale, elle passerait devant.
+    ligne(3, { theme: "voisins", texte: "Arrivée", statut: "retenue", il_y_a: 100, ...arrivee }),
+  ];
+}
+
+test("« Ajouter » range à la fin, même après un trou dans les places", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, avecUnTrou({}));
+  await entrer(page);
+  await allerAuxLundis(page);
+  await lundi(page, PROCHAIN).getByRole("button", { name: "Ajouter depuis la réserve" }).click();
+  const fenetre = page.locator("#ajout-reserve");
+  await fenetre.getByRole("button", { name: /^Ajouter « / }).click();
+  await expect(fenetre.locator("#ajout-vide")).toBeVisible();
+  await fenetre.getByRole("button", { name: "Fermer" }).click();
+  await expect(lundi(page, PROCHAIN).locator(".prevue-extrait")).toHaveText([
+    "Première",
+    "Dernière",
+    "Arrivée",
+  ]);
+  expect(trouverLigne(supabase.lignes, "Arrivée")?.rang).toBe(4);
+});
+
+test("« Déplacer vers » range à la fin, même après un trou dans les places", async ({
+  page,
+  context,
+}) => {
+  await fauxSupabase(context, avecUnTrou({ lundi: SUIVANT, rang: 1 }));
+  await entrer(page);
+  await allerAuxLundis(page);
+  const menu = prevue(page, SUIVANT, "Arrivée").locator(".prevue-menu");
+  await menu.locator("summary").click();
+  await menu.getByRole("button", { name: `Déplacer vers ${nomCourt(PROCHAIN)}` }).click();
+  await expect(lundi(page, PROCHAIN).locator(".prevue-extrait")).toHaveText([
+    "Première",
+    "Dernière",
+    "Arrivée",
+  ]);
+});
+
+test("prévue depuis sa carte, elle se range à la fin, même après un trou", async ({
+  page,
+  context,
+}) => {
+  const supabase = await fauxSupabase(context, avecUnTrou({}));
+  await entrer(page);
+  await carte(page, "Arrivée").getByLabel("Prévue pour le lundi").selectOption(PROCHAIN);
+  await expect.poll(() => trouverLigne(supabase.lignes, "Arrivée")?.rang).toBe(4);
+});
+
+test("un lundi en pause n'est pas le prochain épisode", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { theme: "ex", texte: "Après la pause", statut: "retenue", lundi: SUIVANT, rang: 1 }),
+  ]);
+  supabase.lundis.push({
+    lundi: PROCHAIN,
+    titre: null,
+    duree_cible: 45,
+    pause: true,
+    modifie_le: new Date().toISOString(),
+  });
+  await entrer(page);
+  await allerAuxLundis(page);
+  await expect(page.locator("#lundis-a-venir .lundi[data-prochain]")).toHaveAttribute(
+    "data-lundi",
+    SUIVANT,
+  );
+  await expect(lundi(page, PROCHAIN)).not.toContainText("Prochain épisode");
+  await expect(lundi(page, SUIVANT)).toContainText("Prochain épisode");
+});
+
+test("le « … » reste sur la ligne du thème, même sur un téléphone", async ({ page, context }) => {
+  await fauxSupabase(context, [
+    ligne(1, {
+      theme: "voisins",
+      texte: "Mon voisin arrose ses plantes en pleine nuit, en chantant. ".repeat(4),
+      statut: "retenue",
+      lundi: PROCHAIN,
+      rang: 1,
+    }),
+  ]);
+  await entrer(page);
+  await allerAuxLundis(page);
+  const item = lundi(page, PROCHAIN).locator(".prevue").first();
+  const plus = await item.locator(".prevue-menu summary").boundingBox();
+  const extrait = await item.locator(".prevue-extrait").boundingBox();
+  expect(plus && extrait && plus.y < extrait.y).toBe(true);
+});
+
 test("le lundi de la sortie : lue à l'antenne, puis remise en réserve si coupée au montage", async ({
   page,
   context,

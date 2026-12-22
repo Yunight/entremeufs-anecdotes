@@ -19,8 +19,8 @@ type Outils = {
   changer: (anecdote: Anecdote, changement: Partial<Anecdote>) => Promise<boolean>;
   /** Relit ce qui est prévu sur chaque lundi. */
   relireCalendrier: () => Promise<boolean>;
-  /** Ce lundi : combien d'anecdotes, combien de mots, quel temps visé. */
-  remplissage: (lundi: string) => { nombre: number; mots: number; cible: number };
+  /** Ce lundi : combien de mots, la dernière place prise, quel temps visé. */
+  remplissage: (lundi: string) => { mots: number; dernierRang: number; cible: number };
   /** La fenêtre s'est fermée : la page redessine ce lundi. */
   quandFerme: (lundi: string) => void;
   /** La réserve est vide : la page Anecdotes, sur les nouvelles à trier. */
@@ -38,7 +38,7 @@ export function brancherAjout(outils: Outils): { ouvrir: (lundi: string) => Prom
   const vide = trouver("ajout-vide");
 
   let lundi = "";
-  /** Le rang du prochain ajout : deux clics rapides ne prennent pas la même place. */
+  /** La place du prochain ajout, après la dernière : deux clics rapides ne prennent pas la même. */
   let prochainRang = 1;
   let versNouvelles = false;
   let generation = 0;
@@ -107,7 +107,7 @@ export function brancherAjout(outils: Outils): { ouvrir: (lundi: string) => Prom
       ensuite?.focus();
       vide.hidden = liste.children.length > 0;
       await outils.relireCalendrier();
-      prochainRang = Math.max(prochainRang, outils.remplissage(lundi).nombre + 1);
+      prochainRang = Math.max(prochainRang, outils.remplissage(lundi).dernierRang + 1);
       dessinerJauge();
     });
     item.append(corps, ajouter);
@@ -137,7 +137,7 @@ export function brancherAjout(outils: Outils): { ouvrir: (lundi: string) => Prom
     ]);
     if (numero !== generation || !fenetre.open) return;
     fenetre.ariaBusy = null;
-    prochainRang = outils.remplissage(lundi).nombre + 1;
+    prochainRang = outils.remplissage(lundi).dernierRang + 1;
     dessinerJauge();
     if (reserve.error) {
       signaler(erreur, "Impossible de charger la réserve. Réessaie.");
