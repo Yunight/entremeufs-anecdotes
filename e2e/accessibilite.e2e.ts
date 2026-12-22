@@ -126,6 +126,25 @@ for (const [nom, colorScheme] of [
       await verifier(page);
     });
 
+    test("les coulisses : ajouter depuis la réserve", async ({ page, context }) => {
+      const [prochain] = prochainsLundis(aujourdhui(), 1);
+      await fauxSupabase(context, [
+        ligne(1, { statut: "retenue", favori: true }),
+        ligne(2, { statut: "retenue", theme: "dates", note: "Pour Noël" }),
+        ligne(3, { statut: "retenue", theme: "voisins", lundi: prochain, rang: 1 }),
+      ]);
+      await page.goto(`/coulisses/${retourDuLien(EQUIPE)}`);
+      await expect(page.locator("#compte-nom")).toHaveText("animatrice");
+      await page.getByRole("link", { name: "Lundis" }).click();
+      await page
+        .locator(`.lundi[data-lundi="${prochain}"]`)
+        .getByRole("button", { name: "Ajouter depuis la réserve" })
+        .click();
+      await expect(page.locator("#ajout-reserve .ajout-extrait")).toHaveCount(2);
+      await page.locator("#ajout-reserve .ajout-item details summary").first().click();
+      await verifier(page);
+    });
+
     test("les coulisses : un lundi en grand, pendant l'enregistrement", async ({
       page,
       context,

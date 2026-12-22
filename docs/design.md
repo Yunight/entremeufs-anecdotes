@@ -153,6 +153,10 @@ plusieurs semaines à l'avance, au lieu d'une sélection à la main.
 - Le lundi de la sortie, ses anecdotes passent « lues à l'antenne » toutes seules
   (`publier_lundis()`, appelée à l'ouverture des coulisses et de la page Lundis). Si l'une a été
   coupée au montage : « Remettre en réserve » la rend retenue, sans lundi.
+- **Ajouter depuis la réserve**, sur chaque lundi à venir qui n'est pas en pause : une fenêtre
+  liste les retenues pas encore prévues (favorites d'abord, puis les plus anciennes ; le texte
+  entier en dépliant). « Ajouter » la range à la fin de l'épisode, la jauge suit, on en ajoute
+  plusieurs sans quitter le lundi. Réserve vide : un lien vers les nouvelles à trier.
 - La réserve, en une ligne : les retenues pas encore prévues, leur durée, et combien de lundis
   elles remplissent (« 2 retenues pas encore prévues · 19 min · pas de quoi remplir un lundi »).
   À un lundi ou moins, un rappel de relancer un appel aux anecdotes sur Insta.

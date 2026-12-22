@@ -4,6 +4,7 @@ import {
   datesDuLundi,
   lundiDe,
   nomCourt,
+  nomDuJour,
   prochainsLundis,
 } from "../coulisses/calendrier.ts";
 import { EQUIPE, fauxSupabase, type Ligne, ligne, retourDuLien } from "./faux-supabase.ts";
@@ -206,6 +207,102 @@ test("le menu « … » se ferme d'un clic ailleurs ou avec Échap ; un lundi en
   await page.keyboard.press("Escape");
   await expect(menu).not.toHaveAttribute("open");
   await expect(plus).toBeFocused();
+});
+
+test("ajouter depuis la réserve sans quitter le lundi", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { theme: "ex", texte: "Ancienne", statut: "retenue", mots: 1500, il_y_a: 100 }),
+    ligne(2, {
+      theme: "dates",
+      texte: "Favorite récente",
+      statut: "retenue",
+      favori: true,
+      mots: 3000,
+      il_y_a: 1,
+    }),
+    ligne(3, {
+      theme: "voisins",
+      texte: "Déjà prévue",
+      statut: "retenue",
+      lundi: SUIVANT,
+      rang: 1,
+    }),
+    ligne(4, { theme: "mariages", texte: "Pas retenue" }),
+  ]);
+  await entrer(page);
+  await allerAuxLundis(page);
+  const ajouter = lundi(page, PROCHAIN).getByRole("button", { name: "Ajouter depuis la réserve" });
+  await ajouter.click();
+  const fenetre = page.locator("#ajout-reserve");
+  await expect(fenetre).toBeVisible();
+  await expect(fenetre.locator("#ajout-titre")).toHaveText(`Ajouter au ${nomDuJour(PROCHAIN)}`);
+  await expect(fenetre.locator("#ajout-total")).toHaveText("0 min sur 45 min");
+  // Les favorites d'abord, puis les plus anciennes ; ni les prévues, ni les autres statuts.
+  await expect(fenetre.locator(".ajout-extrait")).toHaveText(["Favorite récente", "Ancienne"]);
+
+  await fenetre.getByRole("button", { name: "Ajouter « Les pires dates » à ce lundi" }).click();
+  await expect(fenetre.locator(".ajout-extrait")).toHaveText(["Ancienne"]);
+  await expect(fenetre.locator("#ajout-total")).toHaveText("20 min sur 45 min");
+  await fenetre
+    .getByRole("button", { name: "Ajouter « Les exs de la muerte » à ce lundi" })
+    .click();
+  await expect(fenetre.locator("#ajout-vide")).toBeVisible();
+  await expect(fenetre.locator("#ajout-total")).toHaveText("30 min sur 45 min");
+
+  await fenetre.getByRole("button", { name: "Fermer" }).click();
+  await expect(fenetre).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Les lundis" })).toBeVisible();
+  await expect(lundi(page, PROCHAIN).locator(".prevue-extrait")).toHaveText([
+    "Favorite récente",
+    "Ancienne",
+  ]);
+  expect(trouverLigne(supabase.lignes, "Favorite récente")).toMatchObject({
+    lundi: PROCHAIN,
+    rang: 1,
+  });
+  expect(trouverLigne(supabase.lignes, "Ancienne")).toMatchObject({ lundi: PROCHAIN, rang: 2 });
+  await expect(ajouter).toBeFocused();
+});
+
+test("un double clic sur « Ajouter » n'ajoute qu'une fois", async ({ page, context }) => {
+  const supabase = await fauxSupabase(context, [
+    ligne(1, { theme: "ex", texte: "Une seule", statut: "retenue" }),
+    ligne(2, { theme: "dates", texte: "Une autre", statut: "retenue", il_y_a: 50 }),
+  ]);
+  const changements: string[] = [];
+  page.on("request", (requete) => {
+    if (requete.method() === "PATCH" && requete.url().includes("/rest/v1/anecdotes")) {
+      changements.push(requete.url());
+    }
+  });
+  await entrer(page);
+  await allerAuxLundis(page);
+  await lundi(page, PROCHAIN).getByRole("button", { name: "Ajouter depuis la réserve" }).click();
+  const fenetre = page.locator("#ajout-reserve");
+  await fenetre
+    .getByRole("button", { name: "Ajouter « Les exs de la muerte » à ce lundi" })
+    .dblclick();
+  await expect(fenetre.locator(".ajout-extrait")).toHaveText(["Une autre"]);
+  expect(changements).toHaveLength(1);
+  expect(trouverLigne(supabase.lignes, "Une seule")).toMatchObject({ lundi: PROCHAIN, rang: 1 });
+});
+
+test("réserve vide : la fenêtre mène aux nouvelles à trier", async ({ page, context }) => {
+  await fauxSupabase(context, [
+    ligne(1, { theme: "ex", texte: "Toute nouvelle" }),
+    ligne(2, { theme: "dates", texte: "Écartée", statut: "ecartee" }),
+  ]);
+  await entrer(page);
+  await allerAuxLundis(page);
+  await lundi(page, PROCHAIN).getByRole("button", { name: "Ajouter depuis la réserve" }).click();
+  const fenetre = page.locator("#ajout-reserve");
+  await expect(fenetre.locator("#ajout-vide")).toContainText("Aucune anecdote retenue en attente.");
+  await fenetre.getByRole("button", { name: "Trier les nouvelles" }).click();
+  await expect(fenetre).toBeHidden();
+  await expect(page.locator("#tableau")).toBeVisible();
+  await expect(page.getByLabel("Filtrer par statut")).toHaveValue("nouvelle");
+  await expect(page.locator(".carte")).toHaveCount(1);
+  await expect(page.locator(".carte")).toContainText("Toute nouvelle");
 });
 
 test("le lundi de la sortie : lue à l'antenne, puis remise en réserve si coupée au montage", async ({

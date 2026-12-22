@@ -957,8 +957,71 @@ main {
   }
 }
 
-.lundi-ouvrir {
+.lundi-ouvrir,
+.lundi-ajouter {
   @apply self-start;
+}
+
+/* ---------- Ajouter depuis la réserve ---------- */
+
+.ajout {
+  @apply flex max-w-2xl flex-col gap-3;
+}
+
+.ajout-jauge {
+  @apply flex items-center gap-3;
+
+  progress {
+    @apply h-3 flex-1;
+  }
+}
+
+.ajout-total {
+  @apply font-titre text-lg uppercase tabular-nums;
+}
+
+.ajout-liste {
+  @apply flex flex-col gap-2;
+}
+
+.ajout-item {
+  @apply flex items-start gap-3 rounded-field border-2 border-neutral/25 p-3;
+}
+
+.ajout-corps {
+  @apply min-w-0 flex-1;
+
+  summary {
+    @apply w-fit cursor-pointer text-sm font-semibold underline underline-offset-4;
+  }
+}
+
+.ajout-tete {
+  @apply flex items-baseline justify-between gap-2 text-sm;
+
+  strong {
+    @apply min-w-0 wrap-anywhere;
+  }
+}
+
+.ajout-duree {
+  @apply shrink-0 text-base-content/75 tabular-nums;
+}
+
+.ajout-extrait {
+  @apply line-clamp-3 text-sm text-base-content/80 wrap-anywhere;
+}
+
+.ajout-texte {
+  @apply mt-1 text-sm whitespace-pre-line wrap-anywhere;
+}
+
+.ajout-note {
+  @apply mt-1 text-sm wrap-anywhere italic;
+}
+
+.ajout-vide {
+  @apply flex flex-wrap items-center gap-3 text-base-content/80;
 }
 
 .lundi-etiquette {
@@ -1011,11 +1074,7 @@ main {
 }
 
 .lundi-vide {
-  @apply flex flex-wrap items-center gap-2 text-base-content/80;
-
-  .btn {
-    @apply underline underline-offset-4;
-  }
+  @apply text-base-content/80;
 }
 
 .lundi-anecdotes {

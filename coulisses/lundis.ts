@@ -24,6 +24,7 @@ import {
 import { themeDe, titreTheme, vignette } from "./catalogue.ts";
 import { type Anecdote, COLONNES } from "./donnees.ts";
 import type { Filtres } from "./filtres.ts";
+import { brancherAjout } from "./ajout.ts";
 import { brancherFocus } from "./focus.ts";
 import { adresseFocus, dansLOrdre, lireAdresseFocus, texteReserve } from "./lundis-logique.ts";
 import { supabase } from "./supabase.ts";
@@ -205,6 +206,17 @@ export function brancherLundis(outils: Outils): {
       if (page.contains(document.activeElement)) return;
       page.querySelector<HTMLElement>(`.lundi[data-lundi="${lundi}"] .lundi-ouvrir`)?.focus();
     },
+  });
+
+  const ajout = brancherAjout({
+    trouver,
+    signaler,
+    changer: (anecdote, changement) => changer(anecdote, changement),
+    relireCalendrier: () => chargerCalendrier(),
+    remplissage: (lundi) => ({ ...remplissageDe(lundi), cible: reglageDe(lundi).duree_cible }),
+    // Le lundi se redessine, et le bouton qui a ouvert la fenêtre reprend le focus.
+    quandFerme: (lundi) => void puisRedessiner(Promise.resolve(), `${lundi}:ajouter`),
+    montrerNouvelles: () => outils.montrerAnecdotes({ statut: "nouvelle" }),
   });
 
   /** Un lien vers le mode focus : il s'ouvre sur place, et « Précédent » le referme. */
@@ -487,19 +499,20 @@ export function brancherLundis(outils: Outils): {
       ordre.forEach((a, i) => liste.append(blocAnecdote(lundi, a, ordre, i, sorti)));
       bloc.append(liste);
     } else if (!reglage.pause) {
-      const vide = element(
-        "p",
-        "lundi-vide",
-        sorti ? "Aucune anecdote ce lundi-là." : "Rien de prévu pour l'instant.",
+      bloc.append(
+        element(
+          "p",
+          "lundi-vide",
+          sorti ? "Aucune anecdote ce lundi-là." : "Rien de prévu pour l'instant.",
+        ),
       );
-      if (!sorti) {
-        const piocher = bouton("Piocher dans la réserve", "btn-ghost", `${lundi}:piocher`);
-        piocher.addEventListener("click", () =>
-          outils.montrerAnecdotes({ statut: "retenue", libres: true }),
-        );
-        vide.append(piocher);
-      }
-      bloc.append(vide);
+    }
+    // Remplir sans quitter le lundi : la réserve s'ouvre par-dessus.
+    if (!sorti && !reglage.pause) {
+      const ajouter = bouton("Ajouter depuis la réserve", "btn-outline", `${lundi}:ajouter`);
+      ajouter.classList.add("lundi-ajouter");
+      ajouter.addEventListener("click", () => void ajout.ouvrir(lundi));
+      bloc.append(ajouter);
     }
 
     if (!sorti) bloc.append(blocReglages(lundi, reglage));

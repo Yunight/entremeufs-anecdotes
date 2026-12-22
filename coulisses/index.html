@@ -416,6 +416,33 @@
       </li>
     </template>
 
+    <!-- Ajouter depuis la réserve, sans quitter le lundi qu'on remplit. -->
+    <dialog id="ajout-reserve" class="modal" aria-labelledby="ajout-titre">
+      <div class="modal-box ajout">
+        <h2 id="ajout-titre">Ajouter au lundi</h2>
+        <div class="ajout-jauge">
+          <progress
+            id="ajout-progression"
+            class="progress progress-primary"
+            max="100"
+            value="0"
+          ></progress>
+          <p id="ajout-total" class="ajout-total"></p>
+        </div>
+        <p id="ajout-erreur" class="alert alert-error" role="alert" hidden></p>
+        <ol id="ajout-liste" class="ajout-liste" aria-label="Retenues en attente d'un lundi"></ol>
+        <div id="ajout-vide" class="ajout-vide" hidden>
+          <p>Aucune anecdote retenue en attente.</p>
+          <button id="ajout-nouvelles" class="btn btn-sm btn-neutral" type="button">
+            Trier les nouvelles
+          </button>
+        </div>
+        <form class="modal-action" method="dialog">
+          <button class="btn btn-primary">Fermer</button>
+        </form>
+      </div>
+    </dialog>
+
     <!-- Le mode focus : un lundi en grand, une anecdote à la fois, pendant l'enregistrement. -->
     <dialog id="focus" class="focus" aria-labelledby="focus-titre">
       <header class="focus-barre">
